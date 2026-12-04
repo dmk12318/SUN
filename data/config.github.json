@@ -595,7 +595,7 @@
       "msgtype": "markdown",
       "markdown": {
         "title": "#{message_title}",
-        "text": "#{summary}"
+        "text": "SUN\n\n#{summary}"
       }
     },
     "headers": ""
