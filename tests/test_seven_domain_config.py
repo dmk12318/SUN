@@ -156,12 +156,25 @@ def test_all_rss_use_existing_auto_routing_without_candidate_restrictions() -> N
         assert feed["category"] in WEIGHTS, name
 
 
-def test_enrichment_is_off_without_an_incorrect_openai_stage() -> None:
+def test_enrichment_is_enabled_with_all_stages_on_official_deepseek() -> None:
     data = example_data()
-    assert data["processing"]["enrichment"]["enabled"] is False
-    # Subscription login and model discovery must precede adding this stage again.
-    assert "enrichment" not in data["ai"]["stage_models"]
-    assert set(data["ai"]["stage_models"]) == {"scoring"}
+    config = Config.model_validate(data)
+    assert data["processing"]["enrichment"] == {
+        "enabled": True, "min_score": 6.0, "max_items": 45,
+    }
+    assert data["ai"]["stage_models"] == {
+        "scoring": {"model": "deepseek-flash"},
+        "enrichment": {"model": "deepseek-flash"},
+    }
+    for stage in (None, "classification", "scoring", "enrichment"):
+        effective = config.ai.stage_config(stage)
+        assert effective.provider == "deepseek", stage
+        assert effective.model == "deepseek-flash", stage
+        assert effective.base_url == "https://api.deepseek.com", stage
+        assert effective.api_key_env == "DEEPSEEK_API_KEY", stage
+        assert not effective.provider_chain, stage
+    assert config.prefilter.enabled is True
+    assert config.prefilter.ai_relevance is False
 
 
 def test_two_pass_axes_scoring_and_tier_thresholds_are_preserved() -> None:

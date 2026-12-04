@@ -15,6 +15,9 @@
     "stage_models": {
       "scoring": {
         "model": "deepseek-flash"
+      },
+      "enrichment": {
+        "model": "deepseek-flash"
       }
     }
   },
@@ -78,7 +81,7 @@
       "score_passes": 2
     },
     "enrichment": {
-      "enabled": false,
+      "enabled": true,
       "min_score": 6.0,
       "max_items": 45
     }
