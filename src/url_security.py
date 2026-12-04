@@ -4,10 +4,24 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import os
 import socket
 from urllib.parse import urljoin, urlsplit
 
 import httpx
+
+_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _public_check_disabled() -> bool:
+    """Allow opting out of the DNS-based public-address check.
+
+    Needed behind fake-ip VPN setups (Clash/Surge and friends), where every
+    hostname resolves into a reserved range while the actual traffic is tunnelled
+    to the real destination. Only the address check is skipped; scheme, host and
+    credential validation still apply.
+    """
+    return os.getenv("HORIZON_ALLOW_NON_PUBLIC_URLS", "").strip().lower() in _TRUTHY
 
 
 class UnsafeURLError(ValueError):
@@ -57,6 +71,8 @@ async def _resolve_hostname(hostname: str, port: int) -> set[str]:
 async def validate_public_http_url(url: str) -> str:
     """Resolve a URL hostname and require every result to be globally routable."""
     validate_http_url(url)
+    if _public_check_disabled():
+        return url
     parsed = urlsplit(url)
     hostname = parsed.hostname or ""
     addresses = await _resolve_hostname(

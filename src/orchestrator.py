@@ -36,6 +36,7 @@ from .ai.enricher import ContentEnricher, EnrichmentBatchResult
 from .ai.tokens import get_usage_snapshot
 from .processing import ProfileRegistry
 from .processing.content import COMMENTS_MARKER, split_content
+from .processing.prefilter import Prefilter
 from .processing.tools import ToolRegistry
 
 
@@ -237,6 +238,32 @@ class HorizonOrchestrator:
         """Share one client and account selection across the run's AI stages."""
         return create_ai_client(self.config.ai)
 
+    def ai_client_for(self, stage: str) -> AIClient:
+        """Return the client for one pipeline stage.
+
+        Stage overrides live in ``ai.stage_models``; a stage without an entry
+        reuses the default client, so configuration stays optional.
+        """
+        if stage not in self.config.ai.stage_models:
+            return self.ai_client
+        return create_ai_client(self.config.ai.stage_config(stage))
+
+    def apply_prefilter(self, items: List[ContentItem]) -> List[ContentItem]:
+        """Drop items that no amount of scoring could rescue, at zero token cost."""
+        prefilter = Prefilter(self.config.prefilter)
+        result = prefilter.apply(items)
+        if not self.config.prefilter.enabled:
+            return result.items
+        if result.blocked_count:
+            breakdown = ", ".join(
+                f"{reason} {count}" for reason, count in sorted(result.blocked.items())
+            )
+            self.console.print(
+                f"{self.icons['filter']} Prefilter dropped {result.blocked_count} "
+                f"items ({breakdown}) → {len(result.items)} candidates\n"
+            )
+        return result.items
+
     async def run(self, force_hours: Optional[int] = None) -> None:
         """Execute the complete workflow.
 
@@ -288,8 +315,14 @@ class HorizonOrchestrator:
                     f"→ {len(merged_items)} unique items\n"
                 )
 
+            # 3b. Hard, zero-token filter before spending anything on AI
+            candidates = self.apply_prefilter(merged_items)
+            if not candidates:
+                self.console.print("[yellow]No candidates left after prefilter. Exiting.[/yellow]")
+                return
+
             # 4. Analyze with AI
-            analyzed_items = await self.analyze_items(merged_items)
+            analyzed_items = await self.analyze_items(candidates)
             self.console.print(
                 f"{self.icons['ai']} Analyzed {len(analyzed_items)} items with AI\n"
             )
@@ -473,6 +506,7 @@ class HorizonOrchestrator:
                     self.config.sources.rss,
                     client,
                     ExtractorRegistry(self.config.extractors),
+                    concurrency=self.config.collection.rss_concurrency,
                 )
                 tasks.append(self._fetch_with_progress("RSS Feeds", rss_scraper, since))
 
@@ -902,6 +936,41 @@ class HorizonOrchestrator:
             eligible_count=len(eligible),
         )
 
+    def effective_threshold(
+        self,
+        item: ContentItem,
+        profile_id: str,
+        threshold: Optional[float] = None,
+    ) -> Optional[float]:
+        """Resolve the score an item must reach, taking the strictest rule.
+
+        An explicit ``threshold`` argument wins. Otherwise the tier floor, the
+        category floor and the profile floor are combined with ``max``, so a
+        stricter rule can only raise the bar, never lower it.
+        """
+        if threshold is not None:
+            return threshold
+
+        selection = self.config.processing.selection
+        candidates: List[float] = []
+
+        tier = item.metadata.get("tier", "T2")
+        tier_floor = selection.thresholds_by_tier.get(tier)
+        if tier_floor is not None:
+            candidates.append(tier_floor)
+
+        category = item.metadata.get("category")
+        if isinstance(category, str):
+            category_floor = selection.category_thresholds.get(category)
+            if category_floor is not None:
+                candidates.append(category_floor)
+
+        settings = self.config.processing.profile_settings.get(profile_id)
+        if settings is not None and settings.threshold is not None:
+            candidates.append(settings.threshold)
+
+        return max(candidates) if candidates else None
+
     def passes_profile_filter(
         self,
         item: ContentItem,
@@ -910,10 +979,7 @@ class HorizonOrchestrator:
         if not item.processing or not item.processing.analysis:
             return False
         profile_id = item.processing.classification.profile
-        settings = self.config.processing.profile_settings.get(profile_id)
-        effective_threshold = threshold
-        if effective_threshold is None and settings is not None:
-            effective_threshold = settings.threshold
+        effective_threshold = self.effective_threshold(item, profile_id, threshold)
         if effective_threshold is None:
             return True
         score = item.processing.analysis.score
@@ -1103,6 +1169,15 @@ class HorizonOrchestrator:
         )
         await analyzer.analyze_batch(expanded)
 
+    @staticmethod
+    def _passes_enrichment_gate(item: ContentItem, gate) -> bool:
+        """Items without a score keep flowing only when the gate is a no-op."""
+        analysis = item.processing.analysis if item.processing else None
+        score = analysis.score if analysis else None
+        if score is None:
+            return gate.min_score <= 0
+        return score >= gate.min_score
+
     async def enrich_items(self, items: List[ContentItem]) -> EnrichmentBatchResult:
         """Enrich items with background knowledge (2nd AI pass).
 
@@ -1115,10 +1190,24 @@ class HorizonOrchestrator:
         if not items:
             return EnrichmentBatchResult()
 
+        gate = self.config.processing.enrichment
+        if gate.enabled:
+            before = len(items)
+            items = [item for item in items if self._passes_enrichment_gate(item, gate)]
+            if gate.max_items is not None:
+                items = items[: gate.max_items]
+            if len(items) < before:
+                self.console.print(
+                    f"{self.icons['enrich']} Enrichment gate kept {len(items)}/{before} items "
+                    f"(min_score={gate.min_score})\n"
+                )
+        if not items:
+            return EnrichmentBatchResult()
+
         self.console.print(
             f"{self.icons['enrich']} Enriching with background knowledge..."
         )
-        ai_client = self.ai_client
+        ai_client = self.ai_client_for("enrichment")
         enricher = ContentEnricher(
             ai_client,
             self.profiles,
@@ -1150,11 +1239,13 @@ class HorizonOrchestrator:
         """
         self.console.print(f"{self.icons['ai']} Analyzing content with AI...")
 
-        ai_client = self.ai_client
+        ai_client = self.ai_client_for("scoring")
         analyzer = ContentAnalyzer(
             ai_client, self.profiles, console=self.console,
             concurrency=self.config.ai.analysis_concurrency,
             throttle_sec=self.config.ai.throttle_sec,
+            score_mode=self.config.processing.selection.score_mode,
+            score_passes=self.config.processing.selection.score_passes,
         )
 
         return await analyzer.analyze_batch(items)

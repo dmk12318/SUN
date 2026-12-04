@@ -154,6 +154,7 @@ class GoogleNewsScraper(BaseScraper):
                 "gn_query": self.gn_config.query,
                 "source_name": source_name,
                 "category": self.gn_config.category,
+                "tier": self.gn_config.tier,
             }
 
             return ContentItem(

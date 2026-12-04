@@ -34,7 +34,7 @@ from src.processing import ProfileRegistry
 
 
 PROFILES = ProfileRegistry.load(
-    Path(__file__).resolve().parents[1] / "profiles", "tech-news"
+    Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news"
 )
 
 
@@ -164,7 +164,8 @@ def test_get_effective_config_redacts_expanded_query_and_header_secrets(
         "api_key": "<redacted>",
         "message": "useful",
     }
-    assert result["config"]["ai"]["api_key_env"] == "OPENAI_API_KEY"
+    # Non-secret config passes through untouched, whatever the example uses.
+    assert result["config"]["ai"]["api_key_env"] == config["ai"]["api_key_env"]
 
 
 def test_metrics_tool_smoke() -> None:

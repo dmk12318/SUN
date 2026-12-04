@@ -12,7 +12,7 @@ from src.processing import ProfileRegistry
 
 def test_loads_builtin_profiles():
     registry = ProfileRegistry.load(
-        Path(__file__).resolve().parents[1] / "profiles", "tech-news"
+        Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news"
     )
 
     for profile_id in ("tech-news", "tech-blog", "finance-news"):
@@ -47,7 +47,7 @@ def test_loads_builtin_profiles():
 )
 def test_rejects_invalid_profile_candidate_lists(route, message):
     registry = ProfileRegistry.load(
-        Path(__file__).resolve().parents[1] / "profiles", "tech-news"
+        Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news"
     )
 
     with pytest.raises(ValueError, match=message):
@@ -56,7 +56,7 @@ def test_rejects_invalid_profile_candidate_lists(route, message):
 
 def test_default_profiles_fall_back_to_packaged_resources(tmp_path, monkeypatch):
     packaged_profiles = tmp_path / "packaged-profiles"
-    source_profiles = Path(__file__).resolve().parents[1] / "profiles"
+    source_profiles = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles"
     shutil.copytree(source_profiles, packaged_profiles)
     working_dir = tmp_path / "working"
     working_dir.mkdir()

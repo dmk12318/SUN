@@ -50,6 +50,43 @@ class ProfileEnrichment(BaseModel):
         return self
 
 
+class ScoringConfig(BaseModel):
+    """Per-profile axis weighting used to turn model axis scores into a total."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    axes: dict[str, str] = Field(default_factory=dict)
+    content_types: list[str] = Field(min_length=1)
+    default_type: str
+    type_weights: dict[str, dict[str, float]]
+
+    @model_validator(mode="after")
+    def validate_scoring(self) -> "ScoringConfig":
+        if self.default_type not in self.type_weights:
+            raise ValueError("scoring.default_type must exist in type_weights")
+        if self.default_type not in self.content_types:
+            raise ValueError("scoring.default_type must exist in content_types")
+        for content_type, weights in self.type_weights.items():
+            if not weights:
+                raise ValueError(f"scoring.type_weights[{content_type!r}] is empty")
+            if any(weight < 0 for weight in weights.values()):
+                raise ValueError(
+                    f"scoring.type_weights[{content_type!r}] must be non-negative"
+                )
+            if sum(weights.values()) <= 0:
+                raise ValueError(
+                    f"scoring.type_weights[{content_type!r}] must sum above zero"
+                )
+            if self.axes:
+                unknown = set(weights) - set(self.axes)
+                if unknown:
+                    raise ValueError(
+                        f"scoring.type_weights[{content_type!r}] has unknown axes "
+                        f"({', '.join(sorted(unknown))})"
+                    )
+        return self
+
+
 class ProfileDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -58,6 +95,7 @@ class ProfileDefinition(BaseModel):
     display_names: dict[str, str] = Field(default_factory=dict)
     match: str
     analysis: str
+    scoring: Optional[ScoringConfig] = None
     content: ProfileContent = Field(default_factory=ProfileContent)
     enrichment: ProfileEnrichment
 

@@ -745,11 +745,13 @@ def _create_chained_client(config: AIConfig) -> ChainedAIClient:
     return ChainedAIClient(chain_configs)
 
 
-def create_ai_client(config: AIConfig) -> AIClient:
+def create_ai_client(config: AIConfig, stage: Optional[str] = None) -> AIClient:
     """Factory function to create appropriate AI client.
 
     Args:
         config: AI configuration
+        stage: Optional stage name; when it has an entry in
+            ``config.stage_models`` that override is layered on top.
 
     Returns:
         AIClient: Initialized AI client
@@ -757,6 +759,8 @@ def create_ai_client(config: AIConfig) -> AIClient:
     Raises:
         ValueError: If provider is not supported
     """
+    if stage:
+        config = config.stage_config(stage)
     if config.provider_chain:
         return _create_chained_client(config)
     return _create_single_client(config)

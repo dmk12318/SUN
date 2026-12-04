@@ -1,0 +1,90 @@
+{
+  "id": "business",
+  "name": "Business",
+  "display_names": {
+    "zh": "财经商业"
+  },
+  "match": "match.md",
+  "analysis": "analysis.md",
+  "scoring": {
+    "axes": {
+      "sig": "实质份量",
+      "nov": "信息增量",
+      "cred": "证据强度",
+      "reson": "共振面",
+      "act": "可用性"
+    },
+    "content_types": [
+      "market_move",
+      "earnings",
+      "deal",
+      "regulation",
+      "analysis"
+    ],
+    "default_type": "market_move",
+    "type_weights": {
+      "market_move": {
+        "sig": 3,
+        "nov": 1,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "earnings": {
+        "sig": 3,
+        "nov": 1,
+        "cred": 2,
+        "reson": 2,
+        "act": 1
+      },
+      "deal": {
+        "sig": 3,
+        "nov": 2,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "regulation": {
+        "sig": 3,
+        "nov": 1,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "analysis": {
+        "sig": 2,
+        "nov": 2,
+        "cred": 2,
+        "reson": 4,
+        "act": 1
+      }
+    }
+  },
+  "enrichment": {
+    "prompt": "enrichment.md",
+    "blocks": [
+      {
+        "id": "summary",
+        "type": "section",
+        "tools": [],
+        "primary": true
+      },
+      {
+        "id": "background",
+        "type": "section",
+        "tools": [
+          "history_search",
+          "web_search"
+        ]
+      },
+      {
+        "id": "impact",
+        "type": "section",
+        "tools": [
+          "web_search"
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

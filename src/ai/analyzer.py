@@ -13,11 +13,12 @@ logger = logging.getLogger(__name__)
 from .client import AIClient
 from .classifier import ContentClassifier
 from .prompting.analysis import analysis_system_prompt, analysis_user_prompt
+from .scoring import complete_axes, weighted_score
 from .utils import gather_ai_tasks, parse_json_response
 from .errors import AIProviderUnavailableError
-from ..models import ContentAnalysis, ContentItem
+from ..models import SCORING_AXES, ContentAnalysis, ContentItem
 from ..processing.content import select_content, split_content
-from ..processing.profiles import ProfileRegistry
+from ..processing.profiles import ProfileRegistry, ScoringConfig
 
 
 class ContentAnalyzer:
@@ -31,6 +32,8 @@ class ContentAnalyzer:
         *,
         concurrency: int = 1,
         throttle_sec: float = 0.0,
+        score_mode: str = "axes",
+        score_passes: int = 1,
     ):
         self.client = ai_client
         self.profiles = profiles
@@ -38,6 +41,8 @@ class ContentAnalyzer:
         self.console = console or Console(stderr=True)
         self.concurrency = max(concurrency, 1)
         self.throttle_sec = max(throttle_sec, 0.0)
+        self.score_mode = score_mode
+        self.score_passes = max(1, score_passes)
 
     @staticmethod
     def _parse_json_response(response: str) -> Optional[dict]:
@@ -100,6 +105,9 @@ class ContentAnalyzer:
         if item.processing:
             item.processing.artifacts.clear()
 
+        scoring = profile.definition.scoring
+        use_axes = scoring is not None and self.score_mode == "axes"
+
         content_parts = split_content(item.content)
         selected_content = select_content(
             content_parts.main,
@@ -146,29 +154,24 @@ class ContentAnalyzer:
         user_prompt = analysis_user_prompt(item, content_section, discussion_section)
 
         # Get AI completion
-        response = await self.client.complete(
-            system=analysis_system_prompt(profile),
-            user=user_prompt,
-        )
-
-        result, failure = self._validate_analysis_response(response)
-        if result is None:
-            repair_response = await self.client.complete(
-                system=analysis_system_prompt(profile),
-                user=(
-                    user_prompt
-                    + "\n\nYour previous response did not satisfy the output contract "
-                    f"({failure}). Analyze the item again and return only the required JSON object."
-                ),
-                temperature=0,
+        system_prompt = analysis_system_prompt(profile, use_axes=use_axes)
+        passes = self.score_passes if self.score_passes > 1 else 1
+        results: List[ContentAnalysis] = []
+        last_failure = ""
+        for _ in range(passes):
+            result, failure = await self._request_analysis(
+                system_prompt, user_prompt, scoring=scoring, use_axes=use_axes
             )
-            result, failure = self._validate_analysis_response(repair_response)
+            if result is not None:
+                results.append(result)
+            else:
+                last_failure = failure
 
-        if result is None:
+        if not results:
             logger.warning(
-                "Could not parse analysis response for %s after one repair attempt (%s), using defaults",
+                "Could not parse analysis response for %s after repair (%s), using defaults",
                 item.id,
-                failure,
+                last_failure,
             )
             if item.processing:
                 item.processing.analysis = ContentAnalysis(
@@ -178,13 +181,75 @@ class ContentAnalyzer:
                 )
             return
 
+        analysis = results[0] if len(results) == 1 else self._merge_passes(results, scoring)
         if item.processing:
-            item.processing.analysis = result
+            item.processing.analysis = analysis
+
+    async def _request_analysis(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        scoring: Optional[ScoringConfig],
+        use_axes: bool,
+    ) -> tuple[Optional[ContentAnalysis], str]:
+        """Run one scoring pass, with a single repair attempt on a bad contract."""
+        response = await self.client.complete(system=system_prompt, user=user_prompt)
+        result, failure = self._validate_analysis_response(
+            response, scoring=scoring, use_axes=use_axes
+        )
+        if result is not None:
+            return result, ""
+
+        repair_response = await self.client.complete(
+            system=system_prompt,
+            user=(
+                user_prompt
+                + "\n\nYour previous response did not satisfy the output contract "
+                f"({failure}). Analyze the item again and return only the required JSON object."
+            ),
+            temperature=0,
+        )
+        return self._validate_analysis_response(
+            repair_response, scoring=scoring, use_axes=use_axes
+        )
+
+    @staticmethod
+    def _merge_passes(
+        results: List[ContentAnalysis],
+        scoring: Optional[ScoringConfig],
+    ) -> ContentAnalysis:
+        """Average independent passes: mean axes when available, else mean score."""
+        primary = results[0]
+        axis_sets = [result.axes for result in results if result.axes]
+        if scoring is not None and len(axis_sets) == len(results):
+            averaged = {
+                axis: round(sum(axes.get(axis, 0) for axes in axis_sets) / len(axis_sets))
+                for axis in SCORING_AXES
+            }
+            content_type = primary.content_type
+            if content_type not in scoring.content_types:
+                content_type = scoring.default_type
+            return primary.model_copy(
+                update={
+                    "axes": averaged,
+                    "content_type": content_type,
+                    "score": weighted_score(averaged, content_type, scoring),
+                }
+            )
+
+        scores = [result.score for result in results if result.score is not None]
+        if not scores:
+            return primary
+        return primary.model_copy(update={"score": round(sum(scores) / len(scores), 2)})
 
     @classmethod
     def _validate_analysis_response(
         cls,
         response: str,
+        *,
+        scoring: Optional[ScoringConfig] = None,
+        use_axes: bool = False,
     ) -> tuple[Optional[ContentAnalysis], str]:
         parsed = cls._parse_json_response(response)
         if not isinstance(parsed, dict):
@@ -195,6 +260,22 @@ class ContentAnalyzer:
             first_error = exc.errors(include_url=False)[0]
             location = ".".join(str(part) for part in first_error["loc"])
             return None, f"invalid field {location or '<root>'}: {first_error['type']}"
+
+        if use_axes and scoring is not None:
+            if not result.axes:
+                return None, "axes are required by the analysis contract"
+            content_type = result.content_type
+            if content_type not in scoring.content_types:
+                content_type = scoring.default_type
+            axes = complete_axes(result.axes)
+            result = result.model_copy(
+                update={
+                    "content_type": content_type,
+                    "axes": axes,
+                    "score": weighted_score(axes, content_type, scoring),
+                }
+            )
+
         if result.score is None:
             return None, "score is required by the analysis contract"
         return result, ""

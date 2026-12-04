@@ -33,7 +33,7 @@ def config_file(tmp_path, monkeypatch):
     path.write_text(json.dumps({
         "ai": {"provider": "openai", "model": "test", "api_key_env": "SKILL_TEST_KEY"},
         "sources": {"hackernews": {"enabled": False}},
-        "processing": {"profile_settings": {"tech-news": {"threshold": 4, "topic_dedup": False}}},
+        "processing": {"profile_settings": {"world": {"threshold": 4, "topic_dedup": False}}},
     }), encoding="utf-8")
     return path
 
@@ -93,9 +93,9 @@ def test_filter_recovers_run_config_and_invalidates_only_downstream(tmp_path, co
         item = ContentItem(
             id=f"rss:test:{index}", source_type=SourceType.RSS,
             title=f"Article {index}", url=f"https://example.com/{index}",
-            published_at=datetime.now(timezone.utc), profile="tech-news",
+            published_at=datetime.now(timezone.utc), profile="world",
             processing={
-                "classification": {"profile": "tech-news", "method": "source_override"},
+                "classification": {"profile": "world", "method": "source_override"},
                 "analysis": {"score": score, "reason": "fixture", "summary": "Fixture summary"},
             },
         )

@@ -17,7 +17,7 @@ from src.processing import ProfileRegistry
 
 
 BASE_PROFILES = ProfileRegistry.load(
-    Path(__file__).resolve().parents[1] / "profiles", "tech-news"
+    Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news"
 )
 TECH_PROFILE = BASE_PROFILES.get("tech-news")
 OTHER_PROFILE = replace(

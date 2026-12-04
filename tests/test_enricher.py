@@ -22,7 +22,7 @@ from src.processing.tools import ToolRegistry, ToolResult
 
 
 PROFILES = ProfileRegistry.load(
-    Path(__file__).resolve().parents[1] / "profiles", "tech-news"
+    Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news"
 )
 
 

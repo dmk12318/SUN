@@ -313,7 +313,7 @@ def test_pipeline_preserves_batch_settings_with_provider_chain(tmp_path, monkeyp
         },
         "sources": {},
     })
-    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "profiles", "tech-news")
+    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news")
     orchestrator = HorizonOrchestrator(config, StorageManager(str(tmp_path)), profiles=profiles)
     items = [ContentItem(
         id=f"rss:test:{i}", source_type=SourceType.RSS, title=f"Story {i}",

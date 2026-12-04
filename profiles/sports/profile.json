@@ -1,0 +1,90 @@
+{
+  "id": "sports",
+  "name": "Sports",
+  "display_names": {
+    "zh": "体育"
+  },
+  "match": "match.md",
+  "analysis": "analysis.md",
+  "scoring": {
+    "axes": {
+      "sig": "实质份量",
+      "nov": "信息增量",
+      "cred": "证据强度",
+      "reson": "共振面",
+      "act": "可用性"
+    },
+    "content_types": [
+      "match_result",
+      "transfer",
+      "record",
+      "governance",
+      "analysis"
+    ],
+    "default_type": "match_result",
+    "type_weights": {
+      "match_result": {
+        "sig": 3,
+        "nov": 1,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "transfer": {
+        "sig": 2,
+        "nov": 2,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "record": {
+        "sig": 3,
+        "nov": 1,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "governance": {
+        "sig": 3,
+        "nov": 1,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "analysis": {
+        "sig": 2,
+        "nov": 2,
+        "cred": 2,
+        "reson": 4,
+        "act": 1
+      }
+    }
+  },
+  "enrichment": {
+    "prompt": "enrichment.md",
+    "blocks": [
+      {
+        "id": "summary",
+        "type": "section",
+        "tools": [],
+        "primary": true
+      },
+      {
+        "id": "background",
+        "type": "section",
+        "tools": [
+          "history_search",
+          "web_search"
+        ]
+      },
+      {
+        "id": "impact",
+        "type": "section",
+        "tools": [
+          "web_search"
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

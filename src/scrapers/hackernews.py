@@ -126,5 +126,6 @@ class HackerNewsScraper(BaseScraper):
                 "discussion_url": hn_discussion_url,
                 "comment_count": len(comments),
                 "category": self.config.get("category"),
+                "tier": self.config.get("tier", "T2"),
             }
         )

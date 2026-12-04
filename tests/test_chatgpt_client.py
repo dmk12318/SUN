@@ -216,7 +216,7 @@ def test_chatgpt_drives_classification_scoring_enrichment_and_digest(tmp_path, m
     from src.processing import ProfileRegistry
     from src.storage.manager import StorageManager
 
-    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "profiles", "tech-news")
+    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news")
     replies = iter([
         {"profile": "tech-blog", "confidence": 0.95, "reason": "Engineering article"},
         {"score": 8, "reason": "Useful engineering details", "summary": "An architecture article.", "tags": ["systems"]},
@@ -277,7 +277,7 @@ def test_plan_exhaustion_stops_batch_without_per_item_retries(stage, concurrency
     from src.models import ClassificationResult, ContentAnalysis, ContentItem, ProcessingResult, SourceType
     from src.processing import ProfileRegistry
 
-    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "profiles", "tech-news")
+    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news")
     requests = []
     sleeps = []
     cancelled = []

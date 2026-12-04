@@ -56,6 +56,7 @@ class RSSScraper(BaseScraper):
         sources: List[RSSSourceConfig],
         http_client: httpx.AsyncClient,
         extractors: Optional[ExtractorRegistry] = None,
+        concurrency: Optional[int] = None,
     ):
         """Initialize RSS scraper.
 
@@ -63,9 +64,11 @@ class RSSScraper(BaseScraper):
             sources: List of RSS feed configurations
             http_client: Shared async HTTP client
             extractors: Optional registry of content extractors for full article fetching
+            concurrency: Max simultaneous feed requests; None uses the module default
         """
         super().__init__({"sources": sources}, http_client)
         self._extractors = extractors
+        self._concurrency = concurrency
 
     async def fetch(self, since: datetime) -> FetchResult:
         """Fetch RSS feed items.
@@ -78,7 +81,8 @@ class RSSScraper(BaseScraper):
         """
         result = FetchResult()
         sources = [source for source in self.config["sources"] if source.enabled]
-        slots = asyncio.Semaphore(MAX_CONCURRENT_FEEDS)
+        limit = self._concurrency if self._concurrency is not None else MAX_CONCURRENT_FEEDS
+        slots = asyncio.Semaphore(limit)
         host_locks = {source.url.host: asyncio.Lock() for source in sources}
 
         async def fetch_source(source: RSSSourceConfig) -> FetchResult:
@@ -177,6 +181,7 @@ class RSSScraper(BaseScraper):
                     metadata={
                         "feed_name": source.name,
                         "category": source.category,
+                        "tier": source.tier,
                         "tags": [tag.term for tag in entry.get("tags", [])],
                     },
                 ))

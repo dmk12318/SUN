@@ -50,6 +50,13 @@ RETIRED_SOURCE_TYPES = frozenset({SourceType.OSSINSIGHT.value})
 
 ProfileRoute = Optional[Union[str, List[str]]]
 
+# Source trust tier. T1 = authoritative primary/wire/large outlet,
+# T1_5 = authoritative vertical outlet, T2 = aggregator/self-media/low quality,
+# EXCLUDE = never fetch into the digest.
+SourceTier = Literal["T1", "T1_5", "T2", "EXCLUDE"]
+
+SCORING_AXES = ("sig", "nov", "cred", "reson", "act")
+
 
 class ClassificationResult(BaseModel):
     """Resolved processing profile for a content item."""
@@ -61,12 +68,33 @@ class ClassificationResult(BaseModel):
 
 
 class ContentAnalysis(BaseModel):
-    """Profile-driven first-pass analysis."""
+    """Profile-driven first-pass analysis.
+
+    ``score`` is always the final 0-10 number used by thresholds. With axis
+    scoring enabled the model returns ``axes`` (and ``content_type``) and the
+    score is computed in code; otherwise the model returns ``score`` directly.
+    """
 
     score: Optional[float] = Field(default=None, ge=0, le=10, allow_inf_nan=False)
+    content_type: Optional[str] = None
+    axes: Optional[Dict[str, int]] = None
     reason: str
     summary: str
     tags: List[str] = Field(default_factory=list)
+
+    @field_validator("axes")
+    @classmethod
+    def validate_axes(cls, axes: Optional[Dict[str, int]]) -> Optional[Dict[str, int]]:
+        if axes is None:
+            return None
+        if not axes:
+            raise ValueError("axes must not be empty")
+        for key, value in axes.items():
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError(f"axis {key!r} must be an integer")
+            if not 0 <= value <= 10:
+                raise ValueError(f"axis {key!r} must be within 0-10")
+        return axes
 
 
 class ArtifactSource(BaseModel):
@@ -201,6 +229,24 @@ AI_PROVIDER_DEFAULTS = {
 }
 
 
+class StageAIModel(BaseModel):
+    """Per-stage AI overrides layered on top of the default ``ai`` config.
+
+    Stage keys used by the pipeline: ``prefilter``, ``scoring``, ``enrichment``,
+    ``writing``. Unset fields fall back to the top-level ``ai`` settings.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Optional[AIProvider] = None
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+    api_key_env: Optional[str] = None
+    temperature: Optional[float] = None
+    max_tokens: Optional[int] = None
+    extra_body: Optional[Dict[str, Any]] = None
+
+
 class AIConfig(BaseModel):
     """AI client configuration."""
 
@@ -217,9 +263,26 @@ class AIConfig(BaseModel):
     analysis_concurrency: int = 1
     enrichment_concurrency: int = 1
     languages: List[str] = Field(default_factory=lambda: ["en"])
+    stage_models: Dict[str, StageAIModel] = Field(default_factory=dict)
     # Azure OpenAI specific; required when provider == AZURE
     azure_endpoint_env: Optional[str] = None
     api_version: Optional[str] = None
+
+    def stage_config(self, stage: Optional[str]) -> "AIConfig":
+        """Return this config with a stage override applied, if one exists."""
+        if not stage:
+            return self
+        override = self.stage_models.get(stage)
+        if override is None:
+            return self
+        updates = {
+            key: value
+            for key, value in override.model_dump().items()
+            if value is not None
+        }
+        if not updates:
+            return self
+        return self.model_copy(update=updates)
 
     @model_validator(mode="before")
     @classmethod
@@ -268,6 +331,7 @@ class GitHubSourceConfig(BaseModel):
     repo: Optional[str] = None
     enabled: bool = True
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -278,6 +342,7 @@ class HackerNewsConfig(BaseModel):
     fetch_top_stories: int = 30
     min_score: int = 100
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -330,6 +395,7 @@ class RSSSourceConfig(BaseModel):
     enabled: bool = True
     category: Optional[str] = None
     content_extractor: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -345,6 +411,7 @@ class RedditSubredditConfig(BaseModel):
     fetch_limit: int = 25
     min_score: int = 10
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -356,6 +423,7 @@ class RedditUserConfig(BaseModel):
     sort: str = "new"
     fetch_limit: int = 10
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -375,6 +443,7 @@ class TelegramChannelConfig(BaseModel):
     enabled: bool = True
     fetch_limit: int = 20
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -401,6 +470,7 @@ class TwitterConfig(BaseModel):
     keywords: List[str] = Field(default_factory=list)
     fetch_limit: int = 10
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
     fetch_reply_text: bool = False
     max_replies_per_tweet: int = 3
@@ -427,6 +497,7 @@ class OpenBBWatchlist(BaseModel):
     provider: str = "yfinance"
     fetch_limit: int = 20
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -487,6 +558,7 @@ class GDELTConfig(BaseModel):
     language: Optional[str] = None  # sourcelang filter, e.g. "english"; None = no filter
     country: Optional[str] = None  # sourcecountry filter; None = no filter
     category: Optional[str] = None  # Horizon category label for downstream grouping
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -505,6 +577,7 @@ class GoogleNewsConfig(BaseModel):
     ceid: Optional[str] = None  # when None scraper derives it as "{country}:{language}"
     max_results: int = 100  # cap ~100
     category: Optional[str] = None
+    tier: SourceTier = "T2"
     profile: ProfileRoute = None
 
 
@@ -579,6 +652,46 @@ class CategoryGroupConfig(BaseModel):
     categories: List[str] = Field(min_length=1)
 
 
+class PrefilterConfig(BaseModel):
+    """Deterministic, zero-token filtering applied before any AI call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    deny_tiers: List[str] = Field(default_factory=lambda: ["EXCLUDE"])
+    allow_categories: List[str] = Field(default_factory=list)
+    deny_categories: List[str] = Field(default_factory=list)
+    block_keywords: List[str] = Field(default_factory=list)
+    block_title_keywords: List[str] = Field(default_factory=list)
+    allow_if_matches: List[str] = Field(default_factory=list)
+    min_engagement: Dict[str, int] = Field(default_factory=dict)
+    require_content: bool = False
+    ai_relevance: bool = False
+
+
+class SelectionConfig(BaseModel):
+    """How a numeric score becomes a keep/drop decision."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Empty means "no tier-based threshold", preserving legacy behaviour.
+    thresholds_by_tier: Dict[str, float] = Field(default_factory=dict)
+    category_thresholds: Dict[str, float] = Field(default_factory=dict)
+    score_mode: Literal["axes", "ai"] = "axes"
+    # Number of independent scoring passes; their scores are averaged.
+    score_passes: int = Field(default=1, ge=1, le=5)
+
+
+class EnrichmentGateConfig(BaseModel):
+    """Cost gate for the second (enrichment) AI pass."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    min_score: float = Field(default=0.0, ge=0, le=10)
+    max_items: Optional[int] = Field(default=None, gt=0)
+
+
 class ProfileSettingsConfig(BaseModel):
     """User preferences applied to a processing profile at runtime."""
 
@@ -594,8 +707,10 @@ class ProcessingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     profiles_dir: str = "profiles"
-    default_profile: str = "tech-news"
+    default_profile: str = "world"
     profile_settings: Dict[str, ProfileSettingsConfig] = Field(default_factory=dict)
+    selection: SelectionConfig = Field(default_factory=SelectionConfig)
+    enrichment: EnrichmentGateConfig = Field(default_factory=EnrichmentGateConfig)
 
 
 class DisplayConfig(BaseModel):
@@ -614,6 +729,7 @@ class CollectionConfig(BaseModel):
     # Positivity is collection_hours(), applied once before a run. This field
     # stores the configured number and does not check it again.
     time_window_hours: int = 24
+    rss_concurrency: int = Field(default=3, gt=0, le=64)
 
     @field_validator("time_window_hours", mode="before")
     @classmethod
@@ -657,6 +773,7 @@ class Config(BaseModel):
     collection: CollectionConfig = Field(default_factory=CollectionConfig)
     digest: DigestConfig = Field(default_factory=DigestConfig)
     processing: ProcessingConfig = Field(default_factory=ProcessingConfig)
+    prefilter: PrefilterConfig = Field(default_factory=PrefilterConfig)
     display: DisplayConfig = Field(default_factory=DisplayConfig)
     extractors: Dict[str, ExtractorConfig] = Field(default_factory=dict)
     email: Optional[EmailConfig] = None

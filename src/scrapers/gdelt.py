@@ -142,6 +142,7 @@ class GDELTScraper(BaseScraper):
             "language": raw.get("language"),
             "query": self.gdelt_config.query,
             "category": self.gdelt_config.category,
+            "tier": self.gdelt_config.tier,
         }
 
         try:

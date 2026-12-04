@@ -26,6 +26,12 @@ from src.orchestrator import HorizonOrchestrator
 from src.processing import ProfileRegistry
 
 
+FIXTURE_PROFILES = ProfileRegistry.load(
+    Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles",
+    "tech-news",
+)
+
+
 def make_item(
     item_id: str,
     score: float,
@@ -202,7 +208,7 @@ def test_default_group_limit_works_without_category_groups() -> None:
 def test_filter_items_skips_ai_topic_dedup_for_disabled_profile(monkeypatch) -> None:
     orchestrator = make_orchestrator(DigestConfig())
     orchestrator.profiles = ProfileRegistry.load(
-        Path(__file__).resolve().parents[1] / "profiles", "tech-news"
+        Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news"
     )
     items = [make_item("first", 9.0, "blog"), make_item("second", 8.0, "blog")]
     for item in items:
@@ -252,10 +258,12 @@ def test_rejects_settings_for_unknown_profile() -> None:
     )
 
     with pytest.raises(ValueError, match="Unknown processing profile: missing"):
-        HorizonOrchestrator(config, SimpleNamespace())
+        HorizonOrchestrator(config, SimpleNamespace(), profiles=FIXTURE_PROFILES)
 
 
 def test_appends_profiles_missing_from_configured_order() -> None:
+    fixture_profiles = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles"
+    profiles = ProfileRegistry.load(fixture_profiles, "tech-news")
     config = Config(
         ai=AIConfig(
             provider="openai",
@@ -266,15 +274,13 @@ def test_appends_profiles_missing_from_configured_order() -> None:
         digest=DigestConfig(profile_order=["tech-news", "tech-blog"]),
     )
 
-    HorizonOrchestrator(config, SimpleNamespace())
+    orchestrator = HorizonOrchestrator(config, SimpleNamespace(), profiles=profiles)
 
-    assert config.digest.profile_order == [
-        "tech-news",
-        "tech-blog",
-        "ai-creator",
-        "finance-news",
-        "flightsim-news",
-    ]
+    configured = {"tech-news", "tech-blog"}
+    assert config.digest.profile_order[:2] == ["tech-news", "tech-blog"]
+    assert set(config.digest.profile_order) == orchestrator.profiles.ids
+    assert set(config.digest.profile_order[2:]) == orchestrator.profiles.ids - configured
+    assert len(config.digest.profile_order) == len(set(config.digest.profile_order))
 
 
 def test_rejects_unknown_profile_order() -> None:
@@ -290,7 +296,7 @@ def test_rejects_unknown_profile_order() -> None:
     )
 
     with pytest.raises(ValueError, match="contains unknown profiles.*missing"):
-        HorizonOrchestrator(config, SimpleNamespace())
+        HorizonOrchestrator(config, SimpleNamespace(), profiles=FIXTURE_PROFILES)
 
 
 def make_grouped_config(group_by: str) -> Config:
@@ -314,11 +320,11 @@ def make_grouped_config(group_by: str) -> Config:
 
 def test_group_by_profile_rejects_unknown_profiles() -> None:
     with pytest.raises(ValueError, match="unknown profiles.*missing-profile"):
-        HorizonOrchestrator(make_grouped_config("profile"), SimpleNamespace())
+        HorizonOrchestrator(make_grouped_config("profile"), SimpleNamespace(), profiles=FIXTURE_PROFILES)
 
 
 def test_group_by_category_does_not_check_profile_ids() -> None:
-    HorizonOrchestrator(make_grouped_config("category"), SimpleNamespace())
+    HorizonOrchestrator(make_grouped_config("category"), SimpleNamespace(), profiles=FIXTURE_PROFILES)
 
 
 def test_duplicate_category_warns_and_first_group_wins() -> None:
@@ -379,7 +385,7 @@ def test_run_applies_balanced_digest_before_enrichment(tmp_path, monkeypatch) ->
         ),
     )
     storage = SimpleNamespace()
-    orchestrator = HorizonOrchestrator(config, storage)
+    orchestrator = HorizonOrchestrator(config, storage, profiles=FIXTURE_PROFILES)
     items = [
         make_item("ai", 9.0, "ai"),
         make_item("finance", 8.0, "finance"),

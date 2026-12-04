@@ -160,7 +160,7 @@ def test_generate_summary_zh_uses_localized_selection_header_and_numeric_date():
 
 
 def test_russian_summary_uses_localized_labels_and_artifact():
-    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "profiles", "tech-news")
+    profiles = ProfileRegistry.load(Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "profiles", "tech-news")
     summarizer = DailySummarizer(profile_names=profiles.names)
     item = _make_item(1)
     item.processing.artifacts["ru"] = ContentArtifact(

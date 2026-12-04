@@ -1,0 +1,82 @@
+{
+  "id": "world",
+  "name": "World",
+  "display_names": {
+    "zh": "国际时政"
+  },
+  "match": "match.md",
+  "analysis": "analysis.md",
+  "scoring": {
+    "axes": {
+      "sig": "实质份量",
+      "nov": "信息增量",
+      "cred": "证据强度",
+      "reson": "共振面",
+      "act": "可用性"
+    },
+    "content_types": [
+      "world_event",
+      "policy_change",
+      "breaking",
+      "analysis"
+    ],
+    "default_type": "world_event",
+    "type_weights": {
+      "world_event": {
+        "sig": 4,
+        "nov": 2,
+        "cred": 2,
+        "reson": 2,
+        "act": 0
+      },
+      "policy_change": {
+        "sig": 3,
+        "nov": 3,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      },
+      "breaking": {
+        "sig": 3,
+        "nov": 2,
+        "cred": 2,
+        "reson": 3,
+        "act": 0
+      },
+      "analysis": {
+        "sig": 3,
+        "nov": 3,
+        "cred": 2,
+        "reson": 3,
+        "act": 1
+      }
+    }
+  },
+  "enrichment": {
+    "prompt": "enrichment.md",
+    "blocks": [
+      {
+        "id": "summary",
+        "type": "section",
+        "tools": [],
+        "primary": true
+      },
+      {
+        "id": "background",
+        "type": "section",
+        "tools": [
+          "history_search",
+          "web_search"
+        ]
+      },
+      {
+        "id": "impact",
+        "type": "section",
+        "tools": [
+          "web_search"
+        ],
+        "optional": true
+      }
+    ]
+  }
+}
