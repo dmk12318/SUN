@@ -1,10 +1,11 @@
 name: Daily Horizon Summary
 
 on:
-  schedule:
-    # GitHub scheduled workflows use UTC. 23:00 UTC is 07:00 Asia/Shanghai;
-    # schedule delays of 15-60 min are common, targeting ~08:00 delivery.
-    - cron: '0 23 * * *'
+  # Schedule stays disabled until the first manual run is verified (cost check).
+  # Uncomment after acceptance: 23:00 UTC = 07:00 Asia/Shanghai, targeting
+  # ~08:00 delivery because GitHub schedule delays of 15-60 min are common.
+  # schedule:
+  #   - cron: '0 23 * * *'
   workflow_dispatch:      # Allow manual trigger
 
 jobs:
