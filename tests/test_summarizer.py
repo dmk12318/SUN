@@ -522,3 +522,27 @@ def test_generate_summary_preserves_normal_http_links():
     assert "[Important Item 1](https://example.com/items/1)" in result
     assert "[Discussion](https://example.com/discuss?id=1#comments)" in result
     assert 'href="https://docs.example.com/path?q=one&amp;lang=en"' in result
+
+
+def test_generate_summary_rounds_float_score_noise_for_display():
+    # 2026-12-04 important-sample run rendered 7.449999999999999/10 in the digest.
+    item = _make_item(1)
+    item.processing.analysis.score = 7.449999999999999
+
+    result = _run_async(DailySummarizer().generate_summary([item], "2026-04-25", 1))
+
+    assert "7.4/10" in result
+    assert "7.449999999999999" not in result
+
+
+def test_generate_summary_keeps_integer_and_missing_score_display():
+    item = _make_item(1)
+    item.processing.analysis.score = 8
+
+    result = _run_async(DailySummarizer().generate_summary([item], "2026-04-25", 1))
+
+    assert "8/10" in result
+
+    item.processing.analysis.score = None
+    result = _run_async(DailySummarizer().generate_summary([item], "2026-04-25", 1))
+    assert "?/10" in result

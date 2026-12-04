@@ -47,6 +47,11 @@ def _pangu(text: str) -> str:
     return text
 
 
+def _display_score(score: float | str) -> float | str:
+    """Trim float noise for display only; selection keeps full precision."""
+    return round(score, 1) if isinstance(score, float) else score
+
+
 @dataclass(frozen=True)
 class SummaryItemView:
     item: ContentItem
@@ -139,7 +144,7 @@ class DailySummarizer:
                             artifact.title if artifact else item.title, language
                         ),
                         score=(
-                            analysis.score
+                            _display_score(analysis.score)
                             if analysis and analysis.score is not None
                             else "?"
                         ),
@@ -321,6 +326,7 @@ class DailySummarizer:
             if analysis and analysis.score is not None
             else "?"
         )
+        score = _display_score(score)
         meta = item.metadata
 
         summary = analysis.summary if not artifact and analysis else ""
