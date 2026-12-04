@@ -1,16 +1,30 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
+import pytest
 
 from src.extractors import TrafilaturaExtractor
 from src.extractors.trafilatura import ARTICLE_HEADERS
 from src.models import TrafilaturaExtractorConfig
 
 URL = "https://example.com/article"
+
+
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    """Keep mocked HTTP extraction independent of real DNS and fake-IP VPNs."""
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *args, **kwargs: [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))
+        ],
+    )
 
 
 def _extractor() -> TrafilaturaExtractor:

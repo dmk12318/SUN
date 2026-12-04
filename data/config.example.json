@@ -1,7 +1,7 @@
 {
   "ai": {
     "provider": "deepseek",
-    "model": "deepseek-v4.1-flash-1017",
+    "model": "deepseek-flash",
     "base_url": "https://api.deepseek.com",
     "api_key_env": "DEEPSEEK_API_KEY",
     "temperature": 0.3,
@@ -14,15 +14,7 @@
     ],
     "stage_models": {
       "scoring": {
-        "model": "deepseek-v4.1-flash-1017"
-      },
-      "enrichment": {
-        "provider": "openai",
-        "model": "gpt-6.1-sol",
-        "api_key_env": "OPENAI_API_KEY",
-        "extra_body": {
-          "reasoning_effort": "high"
-        }
+        "model": "deepseek-flash"
       }
     }
   },
@@ -86,7 +78,7 @@
       "score_passes": 2
     },
     "enrichment": {
-      "enabled": true,
+      "enabled": false,
       "min_score": 6.0,
       "max_items": 45
     }
@@ -155,7 +147,7 @@
       }
     },
     "default_group": "other",
-    "default_group_limit": null
+    "default_group_limit": 3
   },
   "display": {
     "icon_style": "emoji"
@@ -175,16 +167,16 @@
         "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
         "enabled": true,
         "category": "world",
-        "profile": "world",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
       {
         "name": "The Guardian World",
         "url": "https://www.theguardian.com/world/rss",
-        "enabled": true,
+        "enabled": false,
         "category": "world",
-        "profile": "world",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -193,7 +185,7 @@
         "url": "https://www.aljazeera.com/xml/rss/all.xml",
         "enabled": true,
         "category": "world",
-        "profile": "world",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -202,7 +194,7 @@
         "url": "https://rss.dw.com/rdf/rss-en-world",
         "enabled": true,
         "category": "world",
-        "profile": "world",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -211,16 +203,16 @@
         "url": "https://www.france24.com/en/rss",
         "enabled": true,
         "category": "world",
-        "profile": "world",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
       {
         "name": "联合早报 国际",
-        "url": "https://www.zaobao.com.sg/rss/realtime/world",
+        "url": "https://plink.anyfeeder.com/zaobao/realtime/world",
         "enabled": true,
         "category": "world",
-        "profile": "world",
+        "profile": "auto",
         "tier": "T1"
       },
       {
@@ -228,7 +220,7 @@
         "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10001147",
         "enabled": true,
         "category": "business",
-        "profile": "business",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -237,7 +229,7 @@
         "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
         "enabled": true,
         "category": "business",
-        "profile": "business",
+        "profile": "auto",
         "tier": "T1"
       },
       {
@@ -245,15 +237,15 @@
         "url": "https://www.economist.com/business/rss.xml",
         "enabled": true,
         "category": "business",
-        "profile": "business",
+        "profile": "auto",
         "tier": "T1"
       },
       {
         "name": "财新网",
         "url": "https://www.caixin.com/rss/all.xml",
-        "enabled": true,
+        "enabled": false,
         "category": "business",
-        "profile": "business",
+        "profile": "auto",
         "tier": "T1"
       },
       {
@@ -261,16 +253,15 @@
         "url": "https://dedicated.wallstreetcn.com/rss.xml",
         "enabled": true,
         "category": "business",
-        "profile": "business",
-        "tier": "T1_5",
-        "content_extractor": "trafilatura"
+        "profile": "auto",
+        "tier": "T1_5"
       },
       {
         "name": "The Verge",
         "url": "https://www.theverge.com/rss/index.xml",
         "enabled": true,
         "category": "tech",
-        "profile": "tech",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -279,7 +270,7 @@
         "url": "https://feeds.arstechnica.com/arstechnica/index",
         "enabled": true,
         "category": "tech",
-        "profile": "tech",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -288,7 +279,7 @@
         "url": "https://techcrunch.com/feed/",
         "enabled": true,
         "category": "tech",
-        "profile": "tech",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -297,33 +288,31 @@
         "url": "https://www.wired.com/feed/rss",
         "enabled": true,
         "category": "tech",
-        "profile": "tech",
+        "profile": "auto",
         "tier": "T1_5"
       },
       {
         "name": "机器之心",
         "url": "https://www.jiqizhixin.com/rss",
-        "enabled": true,
+        "enabled": false,
         "category": "tech",
-        "profile": "tech",
-        "tier": "T2",
-        "content_extractor": "trafilatura"
+        "profile": "auto",
+        "tier": "T2"
       },
       {
         "name": "36氪",
         "url": "https://36kr.com/feed",
-        "enabled": true,
+        "enabled": false,
         "category": "tech",
-        "profile": "tech",
-        "tier": "T2",
-        "content_extractor": "trafilatura"
+        "profile": "auto",
+        "tier": "T2"
       },
       {
         "name": "Nature",
         "url": "https://www.nature.com/nature.rss",
         "enabled": true,
         "category": "science",
-        "profile": "science",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -332,16 +321,16 @@
         "url": "https://www.science.org/rss/news_current.xml",
         "enabled": true,
         "category": "science",
-        "profile": "science",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
       {
         "name": "Scientific American",
         "url": "https://www.scientificamerican.com/feed/",
-        "enabled": true,
+        "enabled": false,
         "category": "science",
-        "profile": "science",
+        "profile": "auto",
         "tier": "T1_5"
       },
       {
@@ -349,7 +338,7 @@
         "url": "https://phys.org/rss-feed/",
         "enabled": true,
         "category": "science",
-        "profile": "science",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -358,16 +347,16 @@
         "url": "https://www.nasa.gov/feed/",
         "enabled": true,
         "category": "science",
-        "profile": "science",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
       {
         "name": "WHO News",
         "url": "https://www.who.int/rss-feeds/news-english.xml",
-        "enabled": true,
+        "enabled": false,
         "category": "health",
-        "profile": "health",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -376,7 +365,7 @@
         "url": "https://www.statnews.com/feed/",
         "enabled": true,
         "category": "health",
-        "profile": "health",
+        "profile": "auto",
         "tier": "T1_5"
       },
       {
@@ -384,7 +373,7 @@
         "url": "https://www.nature.com/nm.rss",
         "enabled": true,
         "category": "health",
-        "profile": "health",
+        "profile": "auto",
         "tier": "T1"
       },
       {
@@ -392,7 +381,7 @@
         "url": "https://www.nejm.org/action/showFeed?type=etoc&feed=rss&jc=nejm",
         "enabled": true,
         "category": "health",
-        "profile": "health",
+        "profile": "auto",
         "tier": "T1"
       },
       {
@@ -400,15 +389,15 @@
         "url": "https://www.thelancet.com/rssfeed/lancet_current.xml",
         "enabled": true,
         "category": "health",
-        "profile": "health",
+        "profile": "auto",
         "tier": "T1"
       },
       {
         "name": "The Guardian Culture",
         "url": "https://www.theguardian.com/culture/rss",
-        "enabled": true,
+        "enabled": false,
         "category": "culture",
-        "profile": "culture",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -417,7 +406,7 @@
         "url": "https://variety.com/feed/",
         "enabled": true,
         "category": "culture",
-        "profile": "culture",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -426,7 +415,7 @@
         "url": "https://www.rollingstone.com/feed/",
         "enabled": true,
         "category": "culture",
-        "profile": "culture",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -435,7 +424,7 @@
         "url": "https://pitchfork.com/rss/news/",
         "enabled": true,
         "category": "culture",
-        "profile": "culture",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -444,16 +433,16 @@
         "url": "https://www.hollywoodreporter.com/feed/",
         "enabled": true,
         "category": "culture",
-        "profile": "culture",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
       {
         "name": "ESPN Top News",
         "url": "https://www.espn.com/espn/rss/news",
-        "enabled": true,
+        "enabled": false,
         "category": "sports",
-        "profile": "sports",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -462,16 +451,16 @@
         "url": "https://feeds.bbci.co.uk/sport/rss.xml",
         "enabled": true,
         "category": "sports",
-        "profile": "sports",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
       {
         "name": "The Guardian Sport",
         "url": "https://www.theguardian.com/sport/rss",
-        "enabled": true,
+        "enabled": false,
         "category": "sports",
-        "profile": "sports",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
       },
@@ -480,7 +469,7 @@
         "url": "https://www.skysports.com/rss/12040",
         "enabled": true,
         "category": "sports",
-        "profile": "sports",
+        "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"
       },
@@ -489,9 +478,57 @@
         "url": "https://feeds.bbci.co.uk/sport/football/rss.xml",
         "enabled": true,
         "category": "sports",
-        "profile": "sports",
+        "profile": "auto",
         "tier": "T1",
         "content_extractor": "trafilatura"
+      },
+      {
+        "name": "BBC 中文",
+        "url": "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "DW 中文",
+        "url": "https://rss.dw.com/rdf/rss-chi-all",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "纽约时报中文网",
+        "url": "https://cn.nytimes.com/rss/",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "界面新闻",
+        "url": "https://a.jiemian.com/index.php?m=article&a=rss",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1_5"
+      },
+      {
+        "name": "量子位",
+        "url": "https://www.qbitai.com/feed",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5"
+      },
+      {
+        "name": "InfoQ 中文",
+        "url": "https://www.infoq.cn/feed",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5"
       }
     ],
     "reddit": {

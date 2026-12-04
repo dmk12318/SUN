@@ -30,24 +30,24 @@
         "act": 1
       },
       "mission_result": {
-        "sig": 4,
+        "sig": 5,
         "nov": 3,
         "cred": 1,
-        "reson": 1,
+        "reson": 0,
         "act": 1
       },
       "method": {
-        "sig": 4,
-        "nov": 2,
+        "sig": 5,
+        "nov": 3,
         "cred": 1,
         "reson": 0,
         "act": 1
       },
       "analysis": {
-        "sig": 4,
-        "nov": 4,
+        "sig": 5,
+        "nov": 3,
         "cred": 1,
-        "reson": 1,
+        "reson": 0,
         "act": 1
       }
     }

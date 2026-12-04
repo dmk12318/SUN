@@ -98,7 +98,7 @@ def _install_fake_playwright(monkeypatch, browser: _FakeBrowser):
         twitter_playwright, "Stealth", lambda: _FakeStealth(playwright)
     )
     monkeypatch.setattr(
-        twitter_playwright, "async_playwright", lambda: SimpleNamespace()
+        twitter_playwright, "async_playwright", lambda: SimpleNamespace(), raising=False
     )
     monkeypatch.setattr(twitter_playwright, "asyncio", _FakeAsyncio())
     return playwright

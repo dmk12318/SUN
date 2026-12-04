@@ -11,15 +11,16 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 _TRUTHY = {"1", "true", "yes", "on"}
+_FAKE_IP_NETWORK = ipaddress.ip_network("198.18.0.0/15")
 
 
-def _public_check_disabled() -> bool:
-    """Allow opting out of the DNS-based public-address check.
+def _fake_ip_dns_allowed() -> bool:
+    """Opt in to the benchmark-address DNS range used by fake-IP VPNs.
 
-    Needed behind fake-ip VPN setups (Clash/Surge and friends), where every
-    hostname resolves into a reserved range while the actual traffic is tunnelled
-    to the real destination. Only the address check is skipped; scheme, host and
-    credential validation still apply.
+    The legacy environment-variable name is retained, but it no longer disables
+    public-address checks. Non-public IP literals and other private DNS results
+    remain forbidden, including at every redirect hop. Use only with a trusted
+    VPN that resolves and routes these synthetic addresses to public targets.
     """
     return os.getenv("HORIZON_ALLOW_NON_PUBLIC_URLS", "").strip().lower() in _TRUTHY
 
@@ -69,12 +70,16 @@ async def _resolve_hostname(hostname: str, port: int) -> set[str]:
 
 
 async def validate_public_http_url(url: str) -> str:
-    """Resolve a URL hostname and require every result to be globally routable."""
+    """Require public destinations, with an opt-in for fake-IP DNS answers."""
     validate_http_url(url)
-    if _public_check_disabled():
-        return url
     parsed = urlsplit(url)
     hostname = parsed.hostname or ""
+    try:
+        ipaddress.ip_address(hostname.rstrip("."))
+    except ValueError:
+        allow_fake_ip = _fake_ip_dns_allowed()
+    else:
+        allow_fake_ip = False
     addresses = await _resolve_hostname(
         hostname.rstrip("."), parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
     )
@@ -86,6 +91,8 @@ async def validate_public_http_url(url: str) -> str:
             ip = ipaddress.ip_address(address.split("%", 1)[0])
         except ValueError as exc:
             raise UnsafeURLError(f"Resolver returned an invalid address: {address}") from exc
+        if allow_fake_ip and isinstance(ip, ipaddress.IPv4Address) and ip in _FAKE_IP_NETWORK:
+            continue
         if (
             not ip.is_global
             or ip.is_loopback

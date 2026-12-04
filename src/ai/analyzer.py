@@ -16,7 +16,7 @@ from .prompting.analysis import analysis_system_prompt, analysis_user_prompt
 from .scoring import complete_axes, weighted_score
 from .utils import gather_ai_tasks, parse_json_response
 from .errors import AIProviderUnavailableError
-from ..models import SCORING_AXES, ContentAnalysis, ContentItem
+from ..models import ContentAnalysis, ContentItem
 from ..processing.content import select_content, split_content
 from ..processing.profiles import ProfileRegistry, ScoringConfig
 
@@ -34,6 +34,7 @@ class ContentAnalyzer:
         throttle_sec: float = 0.0,
         score_mode: str = "axes",
         score_passes: int = 1,
+        summary_language: Optional[str] = None,
     ):
         self.client = ai_client
         self.profiles = profiles
@@ -43,6 +44,7 @@ class ContentAnalyzer:
         self.throttle_sec = max(throttle_sec, 0.0)
         self.score_mode = score_mode
         self.score_passes = max(1, score_passes)
+        self.summary_language = summary_language
 
     @staticmethod
     def _parse_json_response(response: str) -> Optional[dict]:
@@ -154,7 +156,9 @@ class ContentAnalyzer:
         user_prompt = analysis_user_prompt(item, content_section, discussion_section)
 
         # Get AI completion
-        system_prompt = analysis_system_prompt(profile, use_axes=use_axes)
+        system_prompt = analysis_system_prompt(
+            profile, use_axes=use_axes, summary_language=self.summary_language,
+        )
         passes = self.score_passes if self.score_passes > 1 else 1
         results: List[ContentAnalysis] = []
         last_failure = ""
@@ -176,12 +180,21 @@ class ContentAnalyzer:
             if item.processing:
                 item.processing.analysis = ContentAnalysis(
                     score=None,
-                    reason="Analysis response parse failed",
+                    reason=(
+                        f"Insufficient valid scoring passes: 0/{passes}"
+                        if passes > 1 else "Analysis response parse failed"
+                    ),
                     summary=item.title,
                 )
             return
 
-        analysis = results[0] if len(results) == 1 else self._merge_passes(results, scoring)
+        if len(results) < passes:
+            analysis = results[0].model_copy(update={
+                "score": None,
+                "reason": f"Insufficient valid scoring passes: {len(results)}/{passes}",
+            })
+        else:
+            analysis = results[0] if len(results) == 1 else self._merge_passes(results, scoring)
         if item.processing:
             item.processing.analysis = analysis
 
@@ -219,29 +232,17 @@ class ContentAnalyzer:
         results: List[ContentAnalysis],
         scoring: Optional[ScoringConfig],
     ) -> ContentAnalysis:
-        """Average independent passes: mean axes when available, else mean score."""
-        primary = results[0]
-        axis_sets = [result.axes for result in results if result.axes]
-        if scoring is not None and len(axis_sets) == len(results):
-            averaged = {
-                axis: round(sum(axes.get(axis, 0) for axes in axis_sets) / len(axis_sets))
-                for axis in SCORING_AXES
-            }
-            content_type = primary.content_type
-            if content_type not in scoring.content_types:
-                content_type = scoring.default_type
-            return primary.model_copy(
-                update={
-                    "axes": averaged,
-                    "content_type": content_type,
-                    "score": weighted_score(averaged, content_type, scoring),
-                }
-            )
+        """Average already-computed totals, preserving each pass's type weights.
 
+        Axes, content type and prose describe the first successful pass, not
+        synthetic averaged axes. Integer axis schema stays unchanged; only
+        ``score`` represents the multi-pass mean used for selection.
+        """
+        primary = results[0]
         scores = [result.score for result in results if result.score is not None]
         if not scores:
             return primary
-        return primary.model_copy(update={"score": round(sum(scores) / len(scores), 2)})
+        return primary.model_copy(update={"score": sum(scores) / len(scores)})
 
     @classmethod
     def _validate_analysis_response(

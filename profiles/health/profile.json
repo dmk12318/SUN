@@ -30,24 +30,24 @@
         "act": 0
       },
       "public_health_policy": {
-        "sig": 3,
+        "sig": 4,
         "nov": 2,
         "cred": 3,
-        "reson": 2,
-        "act": 1
+        "reson": 1,
+        "act": 0
       },
       "outbreak": {
-        "sig": 3,
+        "sig": 4,
         "nov": 2,
-        "cred": 2,
-        "reson": 3,
-        "act": 1
+        "cred": 3,
+        "reson": 1,
+        "act": 0
       },
       "analysis": {
-        "sig": 3,
-        "nov": 3,
+        "sig": 4,
+        "nov": 2,
         "cred": 3,
-        "reson": 2,
+        "reson": 1,
         "act": 0
       }
     }

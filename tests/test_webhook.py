@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import socket
 import pytest
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -36,6 +37,18 @@ from src.ai.summarizer import DailySummarizer
 
 _TEST_URL_ENV = "TEST_WEBHOOK_URL"
 _TEST_URL = "https://example.com/webhook"
+
+
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    """Mock DNS as well as HTTP so offline tests do not depend on the host VPN."""
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *args, **kwargs: [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))
+        ],
+    )
 
 
 # ── Template variable replacement ──

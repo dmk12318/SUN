@@ -343,8 +343,24 @@ class HorizonOrchestrator:
             self.console.print("")
 
             # 6. Search related stories + enrich with background knowledge (2nd AI pass)
+            target_objects = {id(item) for item in self._enrichment_targets(important_items)}
             enrichment_result = await self.enrich_items(important_items)
-            if enrichment_result.status == "failure":
+            fallback_objects = {
+                id(item) for item in important_items
+                if id(item) not in target_objects
+                and item.processing
+                and item.processing.analysis is not None
+                and item.processing.analysis.score is not None
+            }
+            has_publishable_items = any(
+                item.processing and (
+                    id(item) in fallback_objects
+                    or lang in item.processing.artifacts
+                )
+                for item in important_items
+                for lang in self.config.ai.languages
+            )
+            if enrichment_result.status == "failure" and not has_publishable_items:
                 raise RuntimeError(
                     f"Enrichment failed for all {len(important_items)} selected items: "
                     + ", ".join(enrichment_result.failed_ids)
@@ -355,7 +371,10 @@ class HorizonOrchestrator:
             for lang in self.config.ai.languages:
                 language_items = [
                     item for item in important_items
-                    if item.processing and lang in item.processing.artifacts
+                    if item.processing and (
+                        lang in item.processing.artifacts
+                        or id(item) in fallback_objects
+                    )
                 ]
                 summarizer = DailySummarizer(
                     profile_names=self.profiles.names,
@@ -1178,6 +1197,14 @@ class HorizonOrchestrator:
             return gate.min_score <= 0
         return score >= gate.min_score
 
+    def _enrichment_targets(self, items: List[ContentItem]) -> List[ContentItem]:
+        """Select actual objects, since one source id can span multiple profiles."""
+        gate = self.config.processing.enrichment
+        if not gate.enabled:
+            return []
+        targets = [item for item in items if self._passes_enrichment_gate(item, gate)]
+        return targets if gate.max_items is None else targets[: gate.max_items]
+
     async def enrich_items(self, items: List[ContentItem]) -> EnrichmentBatchResult:
         """Enrich items with background knowledge (2nd AI pass).
 
@@ -1191,16 +1218,15 @@ class HorizonOrchestrator:
             return EnrichmentBatchResult()
 
         gate = self.config.processing.enrichment
-        if gate.enabled:
-            before = len(items)
-            items = [item for item in items if self._passes_enrichment_gate(item, gate)]
-            if gate.max_items is not None:
-                items = items[: gate.max_items]
-            if len(items) < before:
-                self.console.print(
-                    f"{self.icons['enrich']} Enrichment gate kept {len(items)}/{before} items "
-                    f"(min_score={gate.min_score})\n"
-                )
+        if not gate.enabled:
+            return EnrichmentBatchResult()
+        before = len(items)
+        items = self._enrichment_targets(items)
+        if len(items) < before:
+            self.console.print(
+                f"{self.icons['enrich']} Enrichment gate kept {len(items)}/{before} items "
+                f"(min_score={gate.min_score})\n"
+            )
         if not items:
             return EnrichmentBatchResult()
 
@@ -1246,6 +1272,10 @@ class HorizonOrchestrator:
             throttle_sec=self.config.ai.throttle_sec,
             score_mode=self.config.processing.selection.score_mode,
             score_passes=self.config.processing.selection.score_passes,
+            summary_language=next(
+                (lang for lang in self.config.ai.languages if lang.lower().startswith("zh")),
+                None,
+            ),
         )
 
         return await analyzer.analyze_batch(items)

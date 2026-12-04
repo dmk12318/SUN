@@ -33,29 +33,29 @@
       "research_breakthrough": {
         "sig": 2,
         "nov": 3,
-        "cred": 2,
+        "cred": 1,
         "reson": 2,
-        "act": 1
+        "act": 2
       },
       "security_incident": {
         "sig": 2,
-        "nov": 2,
+        "nov": 3,
         "cred": 1,
-        "reson": 3,
+        "reson": 2,
         "act": 2
       },
       "industry_move": {
         "sig": 2,
-        "nov": 2,
+        "nov": 3,
         "cred": 1,
         "reson": 2,
-        "act": 1
+        "act": 2
       },
       "analysis": {
-        "sig": 1,
-        "nov": 4,
+        "sig": 2,
+        "nov": 3,
         "cred": 1,
-        "reson": 3,
+        "reson": 2,
         "act": 2
       }
     }

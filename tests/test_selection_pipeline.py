@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from rich.console import Console
+from pydantic import ValidationError
 
 from src.models import (
     AIConfig,
@@ -21,6 +22,7 @@ from src.models import (
     StageAIModel,
 )
 from src.orchestrator import HorizonOrchestrator
+from test_enrichment_publication import pipeline as publication_pipeline
 
 
 def make_item(
@@ -245,3 +247,124 @@ def test_ai_client_for_builds_a_stage_specific_client(monkeypatch) -> None:
 
     assert client.name == "cheap-model"
     assert len(calls) == 1 and calls[0].model == "cheap-model"
+
+
+@pytest.mark.parametrize("provider,model,key", [
+    ("openai", "gpt-test", "OPENAI_API_KEY"),
+    ("openai-chatgpt", "catalog-model", ""),
+])
+def test_stage_provider_switch_resets_private_settings(provider, model, key):
+    ai = AIConfig(
+        provider="deepseek", model="deepseek-test",
+        base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY",
+        provider_chain="deepseek,openai", extra_body={"old": True},
+        azure_endpoint_env="OLD_ENDPOINT", api_version="old",
+        chatgpt_account="old-account",
+        stage_models={"enrichment": StageAIModel(provider=provider, model=model)},
+    )
+    stage = ai.stage_config("enrichment")
+    assert stage.base_url is None
+    assert stage.api_key_env == key
+    assert stage.extra_body is None
+    assert stage.chatgpt_account is None
+    assert stage.azure_endpoint_env is None and stage.api_version is None
+    assert stage.provider_chain is None
+
+
+def test_explicit_stage_model_cannot_be_overruled_by_chain():
+    ai = AIConfig(
+        provider="deepseek", model="default", api_key_env="K",
+        provider_chain="deepseek,openai",
+        stage_models={"scoring": StageAIModel(model="stage-model")},
+    )
+    assert ai.stage_config("scoring").provider_chain is None
+    assert ai.stage_config("scoring").model == "stage-model"
+    assert ai.stage_config("writing") is ai
+
+
+def test_null_stage_values_keep_unset_semantics():
+    ai = AIConfig(
+        provider="deepseek", model="default", api_key_env="K",
+        base_url="https://api.deepseek.com", provider_chain="deepseek,openai",
+        stage_models={
+            "empty": StageAIModel(model=None, base_url=None),
+            "same": StageAIModel(model="other", base_url=None),
+            "switch": StageAIModel(provider="openai", base_url=None),
+        },
+    )
+    assert ai.stage_config("empty") is ai
+    assert ai.stage_config("same").base_url == ai.base_url
+    assert ai.stage_config("switch").base_url is None
+
+
+def test_stage_revalidates_chatgpt_and_azure_settings():
+    ai = AIConfig(
+        provider="deepseek", model="m", api_key_env="K",
+        stage_models={
+            "bad-chatgpt": StageAIModel(provider="openai-chatgpt", model=""),
+            "azure": StageAIModel(provider="azure"),
+        },
+    )
+    with pytest.raises(ValidationError):
+        ai.stage_config("bad-chatgpt")
+    stage = ai.stage_config("azure")
+    assert stage.azure_endpoint_env == "AZURE_OPENAI_ENDPOINT"
+    assert stage.api_version == "2024-10-21"
+    # Invalid Azure-only settings must not survive a subsequent stage validation.
+    stage.azure_endpoint_env = None
+    stage.stage_models = {"scoring": StageAIModel(model="deployment")}
+    with pytest.raises(ValidationError):
+        stage.stage_config("scoring")
+
+
+def test_disabled_enrichment_does_not_create_client(monkeypatch):
+    orchestrator = make_orchestrator(enrichment=EnrichmentGateConfig(enabled=False))
+    def unexpected(*args, **kwargs):
+        pytest.fail("disabled enrichment created a client")
+    monkeypatch.setattr("src.orchestrator.create_ai_client", unexpected)
+    result = asyncio.run(orchestrator.enrich_items([make_item("kept", 6.5)]))
+    assert result.succeeded_count == result.failed_count == 0
+
+
+def test_merged_half_score_passes_exact_tier_boundary():
+    from src.ai.analyzer import ContentAnalyzer
+    item = make_item("boundary", 0, tier="T1_5")
+    item.processing.analysis = ContentAnalyzer._merge_passes([
+        ContentAnalysis(score=6, reason="a", summary="摘要"),
+        ContentAnalysis(score=7, reason="b", summary="摘要"),
+    ], None)
+    orchestrator = make_orchestrator(
+        selection=SelectionConfig(thresholds_by_tier={"T1_5": 6.5})
+    )
+    assert orchestrator.passes_profile_filter(item)
+    item.processing.analysis.score = 6.49
+    assert not orchestrator.passes_profile_filter(item)
+
+
+def test_capped_shared_id_keeps_skipped_profile(publication_pipeline, monkeypatch):
+    from src.ai.enricher import EnrichmentBatchResult
+
+    orchestrator, items = publication_pipeline
+    attempted, skipped = items
+    skipped.id = attempted.id
+    skipped.processing.classification.profile = "tech-blog"
+    orchestrator.config.processing.enrichment.max_items = 1
+
+    class FailingEnricher:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def enrich_batch(self, batch):
+            assert len(batch) == 1 and batch[0] is attempted
+            return EnrichmentBatchResult(failures={attempted.id: "failed"})
+
+    monkeypatch.setattr(orchestrator, "ai_client_for", lambda stage: None)
+    monkeypatch.setattr("src.orchestrator.ContentEnricher", FailingEnricher)
+    asyncio.run(orchestrator.run())
+    summary_path, = orchestrator.storage.summaries_dir.glob("*.md")
+    summary = summary_path.read_text(encoding="utf-8")
+    assert str(skipped.url) in summary
+    assert str(attempted.url) not in summary
+    assert "Original English title 1" in summary
+    delivery = orchestrator.webhook_notifier.send_daily_summary.await_args.kwargs
+    assert delivery["important_items"] == [skipped]

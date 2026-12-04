@@ -273,7 +273,7 @@ def _axes_response(axes: dict, reason: str = "ok") -> str:
     )
 
 
-def test_two_passes_average_axis_scores(tmp_path: Path) -> None:
+def test_two_passes_average_scores_and_keep_primary_axes(tmp_path: Path) -> None:
     profiles = registry(tmp_path, scoring_config())
     item = make_item(profile="probe")
     responses = iter(
@@ -292,14 +292,15 @@ def test_two_passes_average_axis_scores(tmp_path: Path) -> None:
     asyncio.run(analyzer._analyze_item(item))
 
     assert len(requests) == 2
-    # Averaged axes: sig=5, nov=5, cred=5, reson=5 -> (20+10+10+10)/10 = 5.0
+    # Axes describe the first pass, not a rounded synthetic assessment.
     assert item.processing.analysis.axes == {
-        "sig": 5, "nov": 5, "cred": 5, "reson": 5, "act": 5
+        "sig": 10, "nov": 0, "cred": 0, "reson": 0, "act": 0
     }
     assert item.processing.analysis.score == 5.0
 
 
-def test_one_failed_pass_still_uses_the_other(tmp_path: Path) -> None:
+@pytest.mark.parametrize("invalid_first", [True, False])
+def test_incomplete_passes_have_no_final_score(tmp_path: Path, invalid_first: bool) -> None:
     profiles = registry(tmp_path, scoring_config())
     item = make_item(profile="probe")
     bad = json.dumps(
@@ -313,17 +314,20 @@ def test_one_failed_pass_still_uses_the_other(tmp_path: Path) -> None:
     good = _axes_response(
         {"sig": 8, "nov": 0, "cred": 0, "reson": 0, "act": 0}, "good"
     )
-    responses = iter([bad, bad, good])
+    responses = iter([bad, bad, good] if invalid_first else [good, bad, bad])
+    requests = []
 
     async def complete(**kwargs):
+        requests.append(kwargs)
         return next(responses)
 
     analyzer = ContentAnalyzer(SimpleClient(complete), profiles, score_passes=2)
     asyncio.run(analyzer._analyze_item(item))
 
-    # (8*4)/10 = 3.2 from the single surviving pass
-    assert item.processing.analysis.score == 3.2
-    assert item.processing.analysis.reason == "good"
+    assert len(requests) == 3  # Two passes, just one repair for the invalid pass.
+    assert item.processing.analysis.score is None
+    assert item.processing.analysis.reason == "Insufficient valid scoring passes: 1/2"
+    assert item.processing.analysis.summary == "summary"
 
 
 def test_all_passes_failing_falls_back_to_parse_failure(tmp_path: Path) -> None:
@@ -338,9 +342,36 @@ def test_all_passes_failing_falls_back_to_parse_failure(tmp_path: Path) -> None:
     asyncio.run(analyzer._analyze_item(item))
 
     assert item.processing.analysis.score is None
-    assert item.processing.analysis.reason == "Analysis response parse failed"
+    assert item.processing.analysis.reason == "Insufficient valid scoring passes: 0/2"
 
 
 class SimpleClient:
     def __init__(self, complete):
         self.complete = complete
+
+
+@pytest.mark.parametrize(
+    "first,second,second_type,expected",
+    [
+        ([6, 6, 6, 6, 6], [7, 7, 7, 7, 7], "world_event", 6.5),
+        ([10, 0, 0, 0, 0], [0, 10, 10, 10, 10], "analysis", 6.0),
+        ([8, 6, 5, 5, 0], [9, 6, 5, 5, 0], "world_event", 6.6),
+    ],
+)
+def test_merge_averages_each_computed_total(first, second, second_type, expected):
+    scoring = scoring_config()
+    results = []
+    for values, content_type in [(first, "world_event"), (second, second_type)]:
+        result, failure = ContentAnalyzer._validate_analysis_response(
+            json.dumps({
+                "axes": dict(zip(("sig", "nov", "cred", "reson", "act"), values)),
+                "content_type": content_type, "reason": "test", "summary": "摘要",
+            }),
+            scoring=scoring, use_axes=True,
+        )
+        assert not failure
+        results.append(result)
+    merged = ContentAnalyzer._merge_passes(results, scoring)
+    assert merged.score == expected
+    assert merged.axes == results[0].axes
+    assert all(type(value) is int for value in merged.axes.values())

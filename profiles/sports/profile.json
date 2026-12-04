@@ -31,8 +31,8 @@
         "act": 1
       },
       "transfer": {
-        "sig": 2,
-        "nov": 2,
+        "sig": 3,
+        "nov": 1,
         "cred": 2,
         "reson": 3,
         "act": 1
@@ -52,10 +52,10 @@
         "act": 1
       },
       "analysis": {
-        "sig": 2,
-        "nov": 2,
+        "sig": 3,
+        "nov": 1,
         "cred": 2,
-        "reson": 4,
+        "reson": 3,
         "act": 1
       }
     }

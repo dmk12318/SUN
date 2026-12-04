@@ -34,20 +34,20 @@
         "nov": 2,
         "cred": 1,
         "reson": 3,
-        "act": 1
+        "act": 2
       },
       "award": {
-        "sig": 1,
-        "nov": 1,
+        "sig": 2,
+        "nov": 2,
         "cred": 1,
         "reson": 3,
         "act": 2
       },
       "analysis": {
-        "sig": 1,
-        "nov": 3,
+        "sig": 2,
+        "nov": 2,
         "cred": 1,
-        "reson": 4,
+        "reson": 3,
         "act": 2
       }
     }

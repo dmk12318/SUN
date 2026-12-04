@@ -269,7 +269,12 @@ class AIConfig(BaseModel):
     api_version: Optional[str] = None
 
     def stage_config(self, stage: Optional[str]) -> "AIConfig":
-        """Return this config with a stage override applied, if one exists."""
+        """Apply non-null overrides, resetting provider-specific state on switch.
+
+        Null stage values retain the historical "unset" meaning. Explicit
+        provider/model selection bypasses the default chain so it cannot
+        silently replace the stage model.
+        """
         if not stage:
             return self
         override = self.stage_models.get(stage)
@@ -282,7 +287,19 @@ class AIConfig(BaseModel):
         }
         if not updates:
             return self
-        return self.model_copy(update=updates)
+        values = self.model_dump()
+        provider = updates.get("provider", self.provider)
+        if provider != self.provider:
+            defaults = AI_PROVIDER_DEFAULTS[provider]
+            for key in (
+                "model", "base_url", "api_key_env", "azure_endpoint_env",
+                "api_version", "extra_body", "chatgpt_account",
+            ):
+                values[key] = defaults.get(key)
+        if "provider" in updates or "model" in updates:
+            values["provider_chain"] = None
+        values.update(updates)
+        return type(self).model_validate(values)
 
     @model_validator(mode="before")
     @classmethod
@@ -294,6 +311,9 @@ class AIConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_chatgpt_settings(self) -> "AIConfig":
+        if self.provider == AIProvider.AZURE:
+            if not self.azure_endpoint_env or not self.api_version:
+                raise ValueError("azure requires azure_endpoint_env and api_version")
         chain = [name.strip() for name in (self.provider_chain or "").split(",")]
         if "openai-chatgpt" in chain and self.provider != AIProvider.OPENAI_CHATGPT:
             raise ValueError("ChatGPT in provider_chain requires ai.provider=openai-chatgpt and its account-specific model")

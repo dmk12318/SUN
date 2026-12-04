@@ -49,6 +49,7 @@ def uses_axis_scoring(profile: LoadedProfile) -> bool:
 def analysis_system_prompt(
     profile: LoadedProfile,
     use_axes: Optional[bool] = None,
+    summary_language: Optional[str] = None,
 ) -> str:
     """Build the system prompt; ``use_axes=None`` follows the profile's config."""
     if use_axes is None:
@@ -72,7 +73,11 @@ def analysis_system_prompt(
 
 {_AXIS_GLOSSARY}"""
 
-    return f"""{ANALYSIS_RULES}
+    language_rule = ""
+    if summary_language and summary_language.lower().replace("_", "-").split("-")[0] == "zh":
+        language_rule = "\n- Write summary and reason in Chinese, even when the source is in another language."
+
+    return f"""{ANALYSIS_RULES}{language_rule}
 
 # Profile policy
 
