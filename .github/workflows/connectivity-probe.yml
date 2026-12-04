@@ -119,3 +119,80 @@ jobs:
 
           asyncio.run(main())
           EOF
+
+  payload-shape-probe:
+    # Approved discriminator: <=2 requests, <6k tokens total.
+    # L1: production-sized request body, tiny output (tests large-input path).
+    # L2: same body, long output (tests long-response path). Runs only if L1 OK.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.26"
+      - name: Install locked dependencies
+        run: uv sync
+      - name: Production-shaped requests (never prints the key)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          uv run python - <<'EOF'
+          import asyncio, os, time
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from openai import AsyncOpenAI
+          from src.processing import ProfileRegistry
+          from src.ai.prompting.analysis import analysis_system_prompt, analysis_user_prompt
+          from src.models import ContentItem, SourceType
+
+          profiles = ProfileRegistry.load(Path("profiles"), "world")
+          profile = profiles.get("health")
+          system = analysis_system_prompt(profile, use_axes=True, summary_language="zh")
+          body = ("公共卫生政策观察段落，含具体数字与机构名称。" * 120)[:2000]
+          item = ContentItem(
+              id="rss:probe:shape", source_type=SourceType.RSS, title="形态探针",
+              url="https://example.com/probe", content=body,
+              published_at=datetime.now(timezone.utc), profile="auto",
+          )
+          user = analysis_user_prompt(item, f"Content: {body}", "")
+          print("system chars:", len(system), "user chars:", len(user))
+
+          async def call(client, label, messages, max_tokens):
+              t0 = time.monotonic()
+              try:
+                  r = await client.chat.completions.create(
+                      model="deepseek-flash", messages=messages,
+                      max_tokens=max_tokens, temperature=0.3,
+                  )
+                  usage = r.usage.total_tokens if r.usage else None
+                  print(label, "OK", f"{time.monotonic()-t0:.1f}s",
+                        "finish=", r.choices[0].finish_reason, "tokens=", usage)
+                  return True
+              except Exception as e:
+                  print(label, "FAIL", f"{time.monotonic()-t0:.1f}s",
+                        type(e).__name__, str(e)[:200])
+                  return False
+
+          async def main():
+              client = AsyncOpenAI(
+                  api_key=os.environ["DEEPSEEK_API_KEY"],
+                  base_url="https://api.deepseek.com",
+                  max_retries=0, timeout=120,
+              )
+              msgs = [{"role": "system", "content": system},
+                      {"role": "user", "content": user}]
+              ok = await call(client, "L1-large-input-tiny-output", msgs, 16)
+              if ok:
+                  long_msgs = msgs[:-1] + [{"role": "user", "content":
+                      user + "\n\n请在 reason 字段详细展开分析，不少于800字。"}]
+                  await call(client, "L2-large-input-long-output", long_msgs, 2048)
+              await client.close()
+
+          asyncio.run(main())
+          EOF
