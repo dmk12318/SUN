@@ -1,0 +1,116 @@
+name: DeepSeek Path Probe
+
+# Zero-cost diagnostics (dummy key only):
+# A) Replicate the production client construction from config.github.json and
+#    print the FULL exception cause chain (daily-run logs hide the root cause).
+# B) Sustained dummy-key traffic (150 requests, concurrency 4) to test whether
+#    volume/duration triggers connection-level blocking.
+on:
+  workflow_dispatch:
+
+jobs:
+  production-path:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.26"
+      - name: Install locked dependencies
+        run: uv sync
+      - name: Production client path with dummy key
+        env:
+          DEEPSEEK_API_KEY: probe-invalid-key
+        run: |
+          cp data/config.github.json data/config.json
+          uv run python - <<'EOF'
+          import asyncio, json, os
+          from pathlib import Path
+          from src.models import Config
+          from src.orchestrator import create_ai_client
+
+          print("proxy env:", {k: v for k, v in os.environ.items()
+                               if "proxy" in k.lower()})
+          config = Config.model_validate(
+              json.loads(Path("data/config.json").read_text(encoding="utf-8")))
+          print("base_url:", config.ai.base_url, "model:", config.ai.model)
+          client = create_ai_client(config)
+
+          async def main():
+              try:
+                  text = await client.complete("You are a probe.", "ping", max_tokens=1)
+                  print("unexpected success:", text[:80])
+              except Exception as exc:
+                  depth = 0
+                  while exc is not None and depth < 6:
+                      print(f"cause[{depth}]:", type(exc).__name__, str(exc)[:250])
+                      exc = exc.__cause__ or exc.__context__
+                      depth += 1
+
+          asyncio.run(main())
+          EOF
+
+  sustained-dummy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sustained dummy-key traffic
+        run: |
+          pip install -q openai httpx
+          python - <<'EOF'
+          import asyncio, time
+          from openai import AsyncOpenAI
+
+          TOTAL = 150
+          CONCURRENCY = 4
+          sem = asyncio.Semaphore(CONCURRENCY)
+          stats = {"auth401": 0, "conn_fail": 0, "other": 0}
+          first_fail = None
+          t0 = time.monotonic()
+
+          async def one(client, i):
+              global first_fail
+              async with sem:
+                  try:
+                      await client.chat.completions.create(
+                          model="deepseek-flash",
+                          messages=[{"role": "user", "content": "ping"}],
+                          max_tokens=1,
+                      )
+                      stats["other"] += 1
+                  except Exception as e:
+                      name = type(e).__name__
+                      if "Authentication" in name:
+                          stats["auth401"] += 1
+                      elif "Connection" in name or "Timeout" in name:
+                          stats["conn_fail"] += 1
+                          if first_fail is None:
+                              cause = e.__cause__
+                              first_fail = (i, round(time.monotonic()-t0, 1),
+                                            name, type(cause).__name__ if cause else None,
+                                            str(cause)[:150] if cause else str(e)[:150])
+                      else:
+                          stats["other"] += 1
+                  await asyncio.sleep(0.3)
+
+          async def main():
+              client = AsyncOpenAI(api_key="probe-invalid-key",
+                                   base_url="https://api.deepseek.com",
+                                   max_retries=0, timeout=30)
+              await asyncio.gather(*(one(client, i) for i in range(TOTAL)))
+              await client.close()
+              print("elapsed:", round(time.monotonic()-t0, 1), "s")
+              print("stats:", stats)
+              print("first_conn_fail:", first_fail)
+
+          asyncio.run(main())
+          EOF
