@@ -291,6 +291,7 @@ def test_unknown_extractor_name_ignored() -> None:
 
 
 _FULL_CONTENT = "<p>The full article contains more detail than the short summary.</p>"
+_FULL_CONTENT_TEXT = "The full article contains more detail than the short summary."
 _FULL_RSS_FEED = _FEED.replace(
     '<rss version="2.0">',
     '<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">',
@@ -321,7 +322,7 @@ def test_full_feed_content_is_not_hidden_by_summary(feed) -> None:
 
     assert result.status == "success"
     assert len(result.items) == 1
-    assert result.items[0].content == _FULL_CONTENT
+    assert result.items[0].content == _FULL_CONTENT_TEXT
 
 
 def test_atom_parameterized_xhtml_content_is_not_hidden_by_summary() -> None:
@@ -350,7 +351,7 @@ def test_atom_parameterized_xhtml_content_is_not_hidden_by_summary() -> None:
 
     assert result.status == "success"
     assert len(result.items) == 1
-    assert result.items[0].content == _FULL_CONTENT
+    assert result.items[0].content == _FULL_CONTENT_TEXT
 
 
 def test_atom_inline_png_content_does_not_hide_summary() -> None:
@@ -403,12 +404,12 @@ def test_atom_inline_png_content_does_not_hide_summary() -> None:
     ({"content": [{}]}, ""),
     ({"content": 42, "summary": "Fallback summary"}, "Fallback summary"),
     ({"content": [{"value": "  <p>" + "article " * 3000 + "</p>\n"}],
-      "summary": "Teaser"}, "  <p>" + "article " * 3000 + "</p>\n"),
+      "summary": "Teaser"}, ("article " * 3000).strip()),
 ], ids=[
     "content_wins_tie", "longer_summary", "later_content", "first_content_wins_tie",
     "blank_summary", "nonstring_summary", "malformed_alternatives", "nonstring_values",
     "blank_candidates", "missing_candidates", "description_only", "missing_value",
-    "malformed_content_container", "preserve_representation",
+    "malformed_content_container", "clean_html_representation",
 ])
 def test_content_selection_candidates(fields, expected) -> None:
     scraper = RSSScraper([], _make_feed_client(_FEED))
@@ -457,5 +458,5 @@ def test_extractor_still_overrides_longest_feed_content(extracted) -> None:
     result = asyncio.run(scraper.fetch(_SINCE))
 
     assert result.status == "success"
-    assert result.items[0].content == (extracted if extracted is not None else _FULL_CONTENT)
+    assert result.items[0].content == (extracted if extracted is not None else _FULL_CONTENT_TEXT)
     extractor.extract.assert_awaited_once_with("https://example.com/item-1", client)

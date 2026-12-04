@@ -16,9 +16,9 @@ BUILTIN_PROFILES_DIR = Path(__file__).resolve().parents[1] / "_builtin_profiles"
 class ProfileContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    analysis_max_chars: int = Field(default=1000, ge=500, le=100_000)
+    analysis_max_chars: int = Field(default=2000, ge=500, le=100_000)
     enrichment_max_chars: int = Field(default=8000, ge=500, le=100_000)
-    sampling: Literal["prefix", "head-middle-tail"] = "prefix"
+    sampling: Literal["prefix", "head-middle-tail"] = "head-middle-tail"
 
 
 class ProfileBlock(BaseModel):

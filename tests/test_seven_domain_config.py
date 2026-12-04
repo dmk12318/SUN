@@ -142,10 +142,15 @@ def test_nyt_paywall_has_no_full_text_extractor() -> None:
     assert "content_extractor" not in nyt
 
 
-def test_chinese_feeds_do_not_enable_unverified_full_text_extraction() -> None:
+def test_chinese_feeds_full_text_extraction_matches_probe_verification() -> None:
+    # 2026-12-04 zero-AI probe verified trafilatura on these four open sources.
+    verified = {"BBC 中文", "界面新闻", "量子位", "InfoQ 中文"}
     feeds = rss_by_name()
     for name in CHINESE_RSS:
-        assert "content_extractor" not in feeds[name], name
+        if name in verified:
+            assert feeds[name].get("content_extractor") == "trafilatura", name
+        else:
+            assert "content_extractor" not in feeds[name], name
 
 
 def test_all_rss_use_existing_auto_routing_without_candidate_restrictions() -> None:

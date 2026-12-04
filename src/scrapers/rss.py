@@ -12,6 +12,7 @@ from typing import List, Optional
 from email.utils import parsedate_to_datetime
 import httpx
 import feedparser
+from bs4 import BeautifulSoup
 
 from .base import BaseScraper, FetchResult
 from ..extractors import ExtractorRegistry
@@ -46,6 +47,16 @@ def _rate_limit_delay(response: httpx.Response, attempt: int) -> float:
         except (TypeError, ValueError, OverflowError):
             delay = RATE_LIMIT_BACKOFF_SEC * attempt
     return max(0.0, min(delay, RATE_LIMIT_MAX_WAIT_SEC))
+
+
+def _html_text(value: str) -> str:
+    """Strip feed HTML while retaining paragraph and line boundaries."""
+    soup = BeautifulSoup(value, "html.parser")
+    for br in soup.find_all("br"):
+        br.replace_with("\n")
+    for block in soup.find_all(("p", "div", "li", "pre", "blockquote")):
+        block.append("\n\n")
+    return re.sub(r"\n{3,}", "\n\n", soup.get_text()).strip()
 
 
 class RSSScraper(BaseScraper):
@@ -254,8 +265,11 @@ class RSSScraper(BaseScraper):
             candidates.append(part.get("value"))
         # max keeps the first candidate on ties, so prefer content alternatives.
         candidates.extend([entry.get("summary"), entry.get("description")])
-        return max(
+        best = max(
             (value for value in candidates if isinstance(value, str) and value.strip()),
             key=len,
             default="",
         )
+        # Feed bodies often arrive as raw HTML; tags and link attributes would
+        # otherwise consume the analysis budget and hide the actual article.
+        return _html_text(best) if best else ""

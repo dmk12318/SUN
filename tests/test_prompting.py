@@ -1,6 +1,7 @@
 from pathlib import Path
 from datetime import datetime, timezone
 
+from src.ai.prompting.analysis import analysis_system_prompt
 from src.ai.prompting.enrichment import (
     artifact_prompt,
     block_prompt,
@@ -82,3 +83,20 @@ def test_enrichment_context_uses_profile_content_budget():
     assert "OPENING" in context
     assert "MIDDLE" in context
     assert "ENDING" in context
+
+
+def test_analysis_and_enrichment_prompts_forbid_extrapolation():
+    # 2026-12-04 smoke findings: "not mentioned" became "officials denied"
+    # (BBC World) and "not stated" became "conclusions unchanged" (Nature).
+    profile = PROFILES.get("tech-news")
+    blocks = profile.definition.enrichment.blocks
+
+    prompts = [
+        analysis_system_prompt(profile, summary_language="zh"),
+        artifact_prompt(profile, "zh", blocks),
+        block_prompt(profile, "zh", blocks[0], include_header=True),
+    ]
+    for prompt in prompts:
+        assert "Silence is not denial" in prompt
+        assert "Never assert conclusions, impacts, or official positions the source does not state" in prompt
+        assert "Every factual claim in the summary must be supported by the supplied title or content" in prompt

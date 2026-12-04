@@ -491,7 +491,8 @@
         "enabled": true,
         "category": "world",
         "profile": "auto",
-        "tier": "T1"
+        "tier": "T1",
+        "content_extractor": "trafilatura"
       },
       {
         "name": "DW 中文",
@@ -515,7 +516,8 @@
         "enabled": true,
         "category": "business",
         "profile": "auto",
-        "tier": "T1_5"
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
       },
       {
         "name": "量子位",
@@ -523,7 +525,8 @@
         "enabled": true,
         "category": "tech",
         "profile": "auto",
-        "tier": "T1_5"
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
       },
       {
         "name": "InfoQ 中文",
@@ -531,7 +534,8 @@
         "enabled": true,
         "category": "tech",
         "profile": "auto",
-        "tier": "T1_5"
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
       }
     ],
     "reddit": {
