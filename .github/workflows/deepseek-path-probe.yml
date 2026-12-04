@@ -40,7 +40,7 @@ jobs:
           config = Config.model_validate(
               json.loads(Path("data/config.json").read_text(encoding="utf-8")))
           print("base_url:", config.ai.base_url, "model:", config.ai.model)
-          client = create_ai_client(config)
+          client = create_ai_client(config.ai)
 
           async def main():
               try:
