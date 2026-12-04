@@ -327,6 +327,20 @@ class HorizonOrchestrator:
                 f"{self.icons['ai']} Analyzed {len(analyzed_items)} items with AI\n"
             )
 
+            # A total analysis failure means the provider was unreachable or
+            # every response was unusable; abort loudly (failure notification,
+            # non-zero exit) instead of publishing a misleading empty digest.
+            if analyzed_items and all(
+                item.processing is None
+                or item.processing.analysis is None
+                or item.processing.analysis.score is None
+                for item in analyzed_items
+            ):
+                raise RuntimeError(
+                    f"All {len(analyzed_items)} AI analyses failed; "
+                    "aborting before digest publication"
+                )
+
             # 5. Filter, deduplicate, and balance the digest
             filtering_result = await self.select_digest_items(
                 analyzed_items,
