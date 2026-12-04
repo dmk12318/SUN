@@ -179,7 +179,7 @@ def test_russian_summary_uses_localized_labels_and_artifact():
 
     result = _run_async(summarizer.generate_summary([item], "2026-04-25", 10, language="ru"))
 
-    assert result.startswith("# Ежедневный дайджест Horizon - 2026-04-25")
+    assert result.startswith("# Ежедневный дайджест SUN - 2026-04-25")
     assert "> Отобрано 1 из 10 материалов." in result
     assert "## Новости технологий\n" in result
     assert "[Новости технологий](https://example.com/items/1)" in result
@@ -231,7 +231,7 @@ def test_generate_summary_groups_items_by_profile_with_heading_hierarchy():
         )
     )
 
-    assert result.count("# Horizon Daily") == 1
+    assert result.count("# SUN Daily") == 1
     assert "## Technology News" in result
     assert "## Technology Blog" in result
     assert "### [Important Item 1]" in result

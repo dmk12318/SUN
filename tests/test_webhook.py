@@ -914,7 +914,7 @@ class TestSendDailySummary:
             mock_notify.assert_called_once()
             vars = mock_notify.call_args[0][0]
             assert vars["message_kind"] == "summary"
-            assert vars["message_title"] == "Horizon 2026-04-24 Daily"
+            assert vars["message_title"] == "SUN 2026-04-24 Daily"
             assert vars["summary"] == summary
             assert vars["important_items"] == 1
             assert vars["all_items"] == 10
@@ -946,7 +946,7 @@ class TestSendDailySummary:
                 )
             )
             vars = mock_notify.call_args[0][0]
-            assert vars["message_title"] == "Horizon 2026-04-24 日报"
+            assert vars["message_title"] == "SUN 2026-04-24 日报"
             assert vars["language"] == "zh"
         del os.environ[_TEST_URL_ENV]
 
@@ -983,7 +983,7 @@ class TestSendDailySummary:
             # First call: overview
             overview_vars = mock_notify.call_args_list[0][0][0]
             assert overview_vars["message_kind"] == "overview"
-            assert overview_vars["message_title"] == "Horizon 2026-04-24 Overview"
+            assert overview_vars["message_title"] == "SUN 2026-04-24 Overview"
 
             # Second call: first item
             item1_vars = mock_notify.call_args_list[1][0][0]
@@ -1040,7 +1040,7 @@ class TestSendDailySummary:
             assert second_vars["item_index"] == 1
             assert second_vars["item_url"] == "https://example.com/test"
             assert third_vars["message_kind"] == "overview"
-            assert third_vars["message_title"] == "Horizon 2026-04-24 Overview"
+            assert third_vars["message_title"] == "SUN 2026-04-24 Overview"
         del os.environ[_TEST_URL_ENV]
 
     def test_feishu_collapsible_layout_builds_single_card_message(self):
@@ -1298,7 +1298,7 @@ class TestSendDailySummary:
                 )
             )
             overview_vars = mock_notify.call_args_list[0][0][0]
-            assert overview_vars["message_title"] == "Horizon 2026-04-24 总览"
+            assert overview_vars["message_title"] == "SUN 2026-04-24 总览"
         del os.environ[_TEST_URL_ENV]
 
     def test_russian_message_titles_are_localized(self):
@@ -1321,10 +1321,10 @@ class TestSendDailySummary:
             )
             return [message["message_title"] for message in messages]
 
-        assert titles() == ["Horizon 2026-04-24: ежедневный дайджест"]
-        assert titles(delivery="summary_and_items")[0] == "Horizon 2026-04-24: обзор"
+        assert titles() == ["SUN 2026-04-24: ежедневный дайджест"]
+        assert titles(delivery="summary_and_items")[0] == "SUN 2026-04-24: обзор"
         assert titles(platform="feishu", layout="collapsible") == [
-            "Horizon 2026-04-24: дайджест с панелями"
+            "SUN 2026-04-24: дайджест с панелями"
         ]
         del os.environ[_TEST_URL_ENV]
 
@@ -1352,8 +1352,8 @@ class TestSendDailySummary:
         card = messages[0]["_request_body_override"]["card"]
         overview = card["body"]["elements"][0]["content"]
 
-        assert card["header"]["title"]["content"] == "Horizon 2026-04-24: дайджест с панелями"
-        assert "Ежедневный дайджест Horizon - 2026-04-24" in overview
+        assert card["header"]["title"]["content"] == "SUN 2026-04-24: дайджест с панелями"
+        assert "Ежедневный дайджест SUN - 2026-04-24" in overview
         assert "Отобрано 1 из 10 материалов." in overview
         assert "Разверните панели ниже" in overview
 
