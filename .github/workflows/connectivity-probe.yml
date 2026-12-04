@@ -21,3 +21,45 @@ jobs:
       - name: Verbose DeepSeek attempt
         run: |
           curl -v --max-time 20 https://api.deepseek.com/v1/models 2>&1 | tail -25 || echo "CURL EXIT $?"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: SDK probe (dummy key, zero cost)
+        run: |
+          pip install -q openai httpx
+          python - <<'EOF'
+          import asyncio
+          import httpx, openai
+          print("openai", openai.__version__, "httpx", httpx.__version__)
+          from openai import AsyncOpenAI
+
+          async def main():
+              async with httpx.AsyncClient(timeout=20) as c:
+                  try:
+                      r = await c.post(
+                          "https://api.deepseek.com/chat/completions",
+                          json={"model": "deepseek-flash",
+                                "messages": [{"role": "user", "content": "hi"}],
+                                "max_tokens": 1},
+                          headers={"Authorization": "Bearer probe-invalid-key"},
+                      )
+                      print("httpx POST:", r.status_code, r.text[:150])
+                  except Exception as e:
+                      print("httpx POST FAIL:", type(e).__name__, str(e)[:200])
+              client = AsyncOpenAI(api_key="probe-invalid-key",
+                                   base_url="https://api.deepseek.com",
+                                   max_retries=0, timeout=20)
+              try:
+                  await client.chat.completions.create(
+                      model="deepseek-flash",
+                      messages=[{"role": "user", "content": "hi"}],
+                      max_tokens=1,
+                  )
+                  print("SDK: unexpected success")
+              except Exception as e:
+                  print("SDK:", type(e).__name__, str(e)[:200])
+              await client.close()
+
+          asyncio.run(main())
+          EOF
