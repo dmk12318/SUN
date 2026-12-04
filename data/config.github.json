@@ -1,213 +1,617 @@
 {
   "ai": {
     "provider": "deepseek",
-    "model": "deepseek-v4-flash",
+    "model": "deepseek-flash",
     "base_url": "https://api.deepseek.com",
     "api_key_env": "DEEPSEEK_API_KEY",
     "temperature": 0.3,
     "max_tokens": 8192,
     "throttle_sec": 1,
+    "analysis_concurrency": 4,
+    "enrichment_concurrency": 3,
     "languages": [
-      "zh",
-      "en"
+      "zh"
     ],
-    "analysis_concurrency": 5,
-    "enrichment_concurrency": 5
-  },
-  "processing": {
-    "profiles_dir": "profiles",
-    "default_profile": "tech-news",
-    "profile_settings": {
-      "tech-news": {
-        "threshold": 7.0,
-        "topic_dedup": true
+    "stage_models": {
+      "scoring": {
+        "model": "deepseek-flash"
       },
-      "tech-blog": {
-        "threshold": 4.0,
-        "topic_dedup": false
-      },
-      "finance-news": {
-        "threshold": 7.0,
-        "topic_dedup": true
+      "enrichment": {
+        "model": "deepseek-flash"
       }
-    }
-  },
-  "sources": {
-    "github": [
-      {
-        "type": "user_events",
-        "username": "karpathy",
-        "enabled": true,
-        "profile": "tech-news"
-      },
-      {
-        "type": "repo_releases",
-        "owner": "vllm-project",
-        "repo": "vllm",
-        "enabled": true,
-        "profile": "tech-news"
-      },
-      {
-        "type": "repo_releases",
-        "owner": "sgl-project",
-        "repo": "sglang",
-        "enabled": true,
-        "profile": "tech-news"
-      },
-      {
-        "type": "repo_releases",
-        "owner": "triton-lang",
-        "repo": "triton",
-        "enabled": true,
-        "profile": "tech-news"
-      }
-    ],
-    "hackernews": {
-      "enabled": true,
-      "fetch_top_stories": 30,
-      "min_score": 150,
-      "profile": "tech-news"
-    },
-    "rss": [
-      {
-        "name": "Simon Willison",
-        "url": "https://simonwillison.net/atom/everything/",
-        "enabled": true,
-        "category": "ai-tools",
-        "profile": "tech-news"
-      },
-      {
-        "name": "vLLM Blog",
-        "url": "https://vllm.ai/blog/rss.xml",
-        "enabled": true,
-        "category": "llm-inference",
-        "profile": "tech-blog",
-        "content_extractor": "trafilatura"
-      },
-      {
-        "name": "Sean Goedecke",
-        "url": "https://www.seangoedecke.com/rss.xml",
-        "enabled": true,
-        "category": "software-engineering",
-        "profile": "tech-blog",
-        "content_extractor": "trafilatura"
-      },
-      {
-        "name": "CNBC Finance",
-        "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
-        "enabled": true,
-        "category": "finance",
-        "profile": "finance-news",
-        "content_extractor": "trafilatura"
-      },
-      {
-        "name": "GitHub Trending - Daily",
-        "url": "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml",
-        "enabled": true,
-        "category": "github-trending",
-        "profile": "tech-news"
-      },
-      {
-        "name": "Semianalysis",
-        "url": "https://newsletter.semianalysis.com/feed",
-        "enabled": true,
-        "category": "semiconductors",
-        "profile": "tech-news"
-      },
-      {
-        "name": "LWN.net",
-        "url": "https://lwn.net/headlines/full_text?key=${LWN_KEY}",
-        "enabled": true,
-        "category": "linux-kernel",
-        "profile": "tech-news"
-      }
-    ],
-    "reddit": {
-      "enabled": true,
-      "subreddits": [
-        {
-          "subreddit": "MachineLearning",
-          "enabled": true,
-          "sort": "hot",
-          "time_filter": "day",
-          "fetch_limit": 10,
-          "min_score": 60,
-          "profile": "tech-news"
-        },
-        {
-          "subreddit": "LocalLLaMA",
-          "enabled": true,
-          "sort": "hot",
-          "time_filter": "day",
-          "fetch_limit": 10,
-          "min_score": 60,
-          "profile": "tech-news"
-        }
-      ],
-      "users": [],
-      "fetch_comments": 10
-    },
-    "telegram": {
-      "enabled": true,
-      "channels": [
-        {
-          "channel": "zaihuapd",
-          "enabled": true,
-          "fetch_limit": 20,
-          "profile": ["tech-news", "finance-news"]
-        }
-      ]
     }
   },
   "collection": {
-    "time_window_hours": 24
+    "time_window_hours": 24,
+    "rss_concurrency": 6
+  },
+  "prefilter": {
+    "enabled": true,
+    "deny_tiers": [
+      "EXCLUDE"
+    ],
+    "block_title_keywords": [
+      "招聘",
+      "诚聘",
+      "促销",
+      "优惠券",
+      "限时折扣",
+      "广告",
+      "软文",
+      "推广",
+      "sponsored",
+      "advertisement",
+      "job opening",
+      "discount code"
+    ]
+  },
+  "processing": {
+    "profiles_dir": "profiles",
+    "default_profile": "world",
+    "profile_settings": {
+      "world": {
+        "topic_dedup": true
+      },
+      "business": {
+        "topic_dedup": true
+      },
+      "tech": {
+        "topic_dedup": true
+      },
+      "science": {
+        "topic_dedup": true
+      },
+      "health": {
+        "topic_dedup": true
+      },
+      "culture": {
+        "topic_dedup": true
+      },
+      "sports": {
+        "topic_dedup": true
+      }
+    },
+    "selection": {
+      "thresholds_by_tier": {
+        "T1": 6.0,
+        "T1_5": 6.5,
+        "T2": 7.5
+      },
+      "score_mode": "axes",
+      "score_passes": 2
+    },
+    "enrichment": {
+      "enabled": true,
+      "min_score": 6.0,
+      "max_items": 45
+    }
   },
   "digest": {
-    "max_items": null,
+    "max_items": 45,
+    "group_by": "profile",
     "profile_order": [
-      "tech-news",
-      "tech-blog",
-      "finance-news"
+      "world",
+      "business",
+      "tech",
+      "science",
+      "health",
+      "culture",
+      "sports"
     ],
-    "category_groups": {},
+    "category_groups": {
+      "world": {
+        "name": "国际时政",
+        "limit": 8,
+        "categories": [
+          "world"
+        ]
+      },
+      "business": {
+        "name": "财经商业",
+        "limit": 7,
+        "categories": [
+          "business"
+        ]
+      },
+      "tech": {
+        "name": "科技",
+        "limit": 7,
+        "categories": [
+          "tech"
+        ]
+      },
+      "science": {
+        "name": "科学",
+        "limit": 5,
+        "categories": [
+          "science"
+        ]
+      },
+      "health": {
+        "name": "健康",
+        "limit": 5,
+        "categories": [
+          "health"
+        ]
+      },
+      "culture": {
+        "name": "文化",
+        "limit": 5,
+        "categories": [
+          "culture"
+        ]
+      },
+      "sports": {
+        "name": "体育",
+        "limit": 5,
+        "categories": [
+          "sports"
+        ]
+      }
+    },
     "default_group": "other",
-    "default_group_limit": null
+    "default_group_limit": 3
+  },
+  "display": {
+    "icon_style": "emoji"
+  },
+  "sources": {
+    "github": [],
+    "hackernews": {
+      "enabled": false,
+      "fetch_top_stories": 20,
+      "min_score": 150,
+      "profile": "tech",
+      "tier": "T2"
+    },
+    "rss": [
+      {
+        "name": "BBC World",
+        "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "The Guardian World",
+        "url": "https://www.theguardian.com/world/rss",
+        "enabled": false,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Al Jazeera",
+        "url": "https://www.aljazeera.com/xml/rss/all.xml",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "DW World",
+        "url": "https://rss.dw.com/rdf/rss-en-world",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "France 24",
+        "url": "https://www.france24.com/en/rss",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "联合早报 国际",
+        "url": "https://plink.anyfeeder.com/zaobao/realtime/world",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "CNBC Business",
+        "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10001147",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "MarketWatch Top Stories",
+        "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "The Economist Business",
+        "url": "https://www.economist.com/business/rss.xml",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "财新网",
+        "url": "https://www.caixin.com/rss/all.xml",
+        "enabled": false,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "华尔街见闻",
+        "url": "https://dedicated.wallstreetcn.com/rss.xml",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1_5"
+      },
+      {
+        "name": "The Verge",
+        "url": "https://www.theverge.com/rss/index.xml",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Ars Technica",
+        "url": "https://feeds.arstechnica.com/arstechnica/index",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "TechCrunch",
+        "url": "https://techcrunch.com/feed/",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Wired",
+        "url": "https://www.wired.com/feed/rss",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5"
+      },
+      {
+        "name": "机器之心",
+        "url": "https://www.jiqizhixin.com/rss",
+        "enabled": false,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T2"
+      },
+      {
+        "name": "36氪",
+        "url": "https://36kr.com/feed",
+        "enabled": false,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T2"
+      },
+      {
+        "name": "Nature",
+        "url": "https://www.nature.com/nature.rss",
+        "enabled": true,
+        "category": "science",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Science News",
+        "url": "https://www.science.org/rss/news_current.xml",
+        "enabled": true,
+        "category": "science",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Scientific American",
+        "url": "https://www.scientificamerican.com/feed/",
+        "enabled": false,
+        "category": "science",
+        "profile": "auto",
+        "tier": "T1_5"
+      },
+      {
+        "name": "Phys.org",
+        "url": "https://phys.org/rss-feed/",
+        "enabled": true,
+        "category": "science",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "NASA",
+        "url": "https://www.nasa.gov/feed/",
+        "enabled": true,
+        "category": "science",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "WHO News",
+        "url": "https://www.who.int/rss-feeds/news-english.xml",
+        "enabled": false,
+        "category": "health",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "STAT News",
+        "url": "https://www.statnews.com/feed/",
+        "enabled": true,
+        "category": "health",
+        "profile": "auto",
+        "tier": "T1_5"
+      },
+      {
+        "name": "Nature Medicine",
+        "url": "https://www.nature.com/nm.rss",
+        "enabled": true,
+        "category": "health",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "NEJM Current Issue",
+        "url": "https://www.nejm.org/action/showFeed?type=etoc&feed=rss&jc=nejm",
+        "enabled": true,
+        "category": "health",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "The Lancet",
+        "url": "https://www.thelancet.com/rssfeed/lancet_current.xml",
+        "enabled": true,
+        "category": "health",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "The Guardian Culture",
+        "url": "https://www.theguardian.com/culture/rss",
+        "enabled": false,
+        "category": "culture",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Variety",
+        "url": "https://variety.com/feed/",
+        "enabled": true,
+        "category": "culture",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Rolling Stone",
+        "url": "https://www.rollingstone.com/feed/",
+        "enabled": true,
+        "category": "culture",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Pitchfork News",
+        "url": "https://pitchfork.com/rss/news/",
+        "enabled": true,
+        "category": "culture",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "The Hollywood Reporter",
+        "url": "https://www.hollywoodreporter.com/feed/",
+        "enabled": true,
+        "category": "culture",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "ESPN Top News",
+        "url": "https://www.espn.com/espn/rss/news",
+        "enabled": false,
+        "category": "sports",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "BBC Sport",
+        "url": "https://feeds.bbci.co.uk/sport/rss.xml",
+        "enabled": true,
+        "category": "sports",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "The Guardian Sport",
+        "url": "https://www.theguardian.com/sport/rss",
+        "enabled": false,
+        "category": "sports",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Sky Sports Football",
+        "url": "https://www.skysports.com/rss/12040",
+        "enabled": true,
+        "category": "sports",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "BBC Sport Football",
+        "url": "https://feeds.bbci.co.uk/sport/football/rss.xml",
+        "enabled": true,
+        "category": "sports",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "BBC 中文",
+        "url": "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "DW 中文",
+        "url": "https://rss.dw.com/rdf/rss-chi-all",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "纽约时报中文网",
+        "url": "https://cn.nytimes.com/rss/",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "界面新闻",
+        "url": "https://a.jiemian.com/index.php?m=article&a=rss",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "量子位",
+        "url": "https://www.qbitai.com/feed",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "InfoQ 中文",
+        "url": "https://www.infoq.cn/feed",
+        "enabled": true,
+        "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      }
+    ],
+    "reddit": {
+      "enabled": false,
+      "subreddits": [],
+      "users": [],
+      "fetch_comments": 0
+    },
+    "telegram": {
+      "enabled": false,
+      "channels": []
+    },
+    "twitter": {
+      "enabled": false,
+      "mode": "apify",
+      "users": [],
+      "keywords": [],
+      "profile": null
+    },
+    "openbb": {
+      "enabled": false,
+      "fetch_filings": false,
+      "watchlists": []
+    },
+    "gdelt": {
+      "enabled": false,
+      "query": "world news",
+      "mode": "ArtList",
+      "max_records": 75,
+      "category": "world",
+      "profile": "world",
+      "tier": "T2"
+    },
+    "google_news": {
+      "enabled": false,
+      "query": "world news",
+      "language": "zh",
+      "country": "CN",
+      "max_results": 100,
+      "category": "world",
+      "profile": "world",
+      "tier": "T2"
+    }
   },
   "webhook": {
     "enabled": true,
     "url_env": "HORIZON_WEBHOOK_URL",
     "delivery": "summary_and_items",
-    "overview_position": "last",
-    "platform": "feishu",
-    "layout": "collapsible",
+    "overview_position": "first",
+    "platform": "dingtalk",
+    "layout": "markdown",
     "fallback_layout": "markdown",
     "languages": [
       "zh"
     ],
     "request_body": {
-      "msg_type": "interactive",
-      "card": {
-        "schema": "2.0",
-        "config": {
-          "wide_screen_mode": true
-        },
-        "header": {
-          "title": {
-            "tag": "plain_text",
-            "content": "#{message_title}"
-          },
-          "template": "blue"
-        },
-        "body": {
-          "elements": [
-            {
-              "tag": "markdown",
-              "content": "#{summary}"
-            }
-          ]
-        }
+      "msgtype": "markdown",
+      "markdown": {
+        "title": "#{message_title}",
+        "text": "#{summary}"
       }
     },
     "headers": ""
+  },
+  "email": {
+    "enabled": false,
+    "smtp_server": "smtp.qq.com",
+    "smtp_port": 465,
+    "imap_server": "imap.qq.com",
+    "imap_port": 993,
+    "email_address": "xxx@qq.com",
+    "sender_name": "Horizon Daily",
+    "subscribe_keyword": "SUBSCRIBE",
+    "unsubscribe_keyword": "UNSUBSCRIBE"
+  },
+  "wechat": {
+    "enabled": false
   }
 }
