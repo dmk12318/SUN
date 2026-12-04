@@ -1,0 +1,23 @@
+name: Connectivity Probe
+
+# Zero-cost diagnostic: no credentials, no model calls.
+# Distinguishes DNS / TCP / TLS / HTTP failures to api.deepseek.com
+# from GitHub-hosted runners, with reachable controls for comparison.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe endpoints (no credentials)
+        run: |
+          for url in https://api.github.com https://www.baidu.com https://api.deepseek.com https://api.deepseek.com/v1/models; do
+            echo "=== $url ==="
+            host=$(echo "$url" | sed 's|https://||' | cut -d/ -f1)
+            getent hosts "$host" || echo "DNS FAIL"
+            curl -sS -o /dev/null -w "HTTP %{http_code} | connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s\n" --max-time 20 "$url" || echo "CURL EXIT $?"
+          done
+      - name: Verbose DeepSeek attempt
+        run: |
+          curl -v --max-time 20 https://api.deepseek.com/v1/models 2>&1 | tail -25 || echo "CURL EXIT $?"
