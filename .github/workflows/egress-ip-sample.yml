@@ -1,0 +1,19 @@
+name: Egress IP Sample
+
+# Zero-cost: prints the runner's egress IP and makes ONE dummy-key request.
+# Blocked IPs fail at connection level (before auth); clean IPs return 401.
+on:
+  workflow_dispatch:
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Egress IP and dummy-key reachability
+        run: |
+          echo "egress-ip: $(curl -sS --max-time 15 https://ifconfig.me)"
+          curl -sS -o /dev/null -w "deepseek HTTP %{http_code} | connect=%{time_connect}s total=%{time_total}s\n" \
+            --max-time 20 -X POST https://api.deepseek.com/chat/completions \
+            -H "Authorization: Bearer probe-invalid-key" -H "Content-Type: application/json" \
+            -d '{"model":"deepseek-flash","messages":[{"role":"user","content":"ping"}],"max_tokens":1}' \
+            || echo "CURL EXIT $?"
