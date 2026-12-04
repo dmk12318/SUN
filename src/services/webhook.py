@@ -834,7 +834,7 @@ class WebhookNotifier:
                 "all_items": 0,
                 "result": "failed",
                 "timestamp": str(int(datetime.now(timezone.utc).timestamp())),
-                "message_title": "Horizon generation failed",
+                "message_title": "SUN generation failed",
                 "message_kind": "failure",
                 "summary": f"generation failed: {error_message}",
             }

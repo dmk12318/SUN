@@ -1389,7 +1389,7 @@ class TestSendFailureNotification:
             assert vars["important_items"] == 0
             assert vars["all_items"] == 0
             assert vars["message_kind"] == "failure"
-            assert vars["message_title"] == "Horizon generation failed"
+            assert vars["message_title"] == "SUN generation failed"
             assert "something went wrong" in vars["summary"]
         del os.environ[_TEST_URL_ENV]
 
