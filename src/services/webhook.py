@@ -839,3 +839,31 @@ class WebhookNotifier:
                 "summary": f"generation failed: {error_message}",
             }
         )
+
+    async def send_warning(
+        self,
+        date: str,
+        warning_message: str,
+    ) -> None:
+        """Send a non-fatal degradation warning; the digest is still published.
+
+        Args:
+            date: Date string (YYYY-MM-DD)
+            warning_message: Description of the degraded stage
+        """
+        self.console.print(
+            f"{self.icons['webhook']} Sending webhook warning notification..."
+        )
+        await self.notify(
+            {
+                "date": date,
+                "language": "",
+                "important_items": 0,
+                "all_items": 0,
+                "result": "degraded",
+                "timestamp": str(int(datetime.now(timezone.utc).timestamp())),
+                "message_title": "SUN enrichment degraded",
+                "message_kind": "warning",
+                "summary": f"enrichment degraded: {warning_message}",
+            }
+        )

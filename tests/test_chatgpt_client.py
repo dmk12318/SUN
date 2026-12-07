@@ -377,3 +377,63 @@ def test_interrupted_stream_discards_text_and_closes_connection():
             await client.client.close()
 
     asyncio.run(run())
+
+
+def test_reasoning_effort_is_forwarded_as_dedicated_parameter():
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, text=sse(
+            {"type": "response.completed", "sequence_number": 1, "response": response()},
+        ))
+
+    async def run():
+        auth = SimpleNamespace(
+            status=lambda account: {"connected": True, "plan_usage": True, "client_id": "oaiapp_test"},
+            access_token=Mock(return_value="access-secret"),
+        )
+        client = ChatGPTClient(
+            AIConfig(provider="openai-chatgpt", model="plan-model", reasoning_effort="high"),
+            auth=auth,
+        )
+        await attach_transport(client, handle)
+        try:
+            await client.complete("s", "u")
+        finally:
+            await client.client.close()
+
+    asyncio.run(run())
+    payload = json.loads(requests[0].content)
+    assert payload["reasoning"] == {"effort": "high"}
+    assert "extra_body" not in payload
+
+
+def test_stage_reasoning_effort_merges_and_resets_on_provider_switch():
+    config = AIConfig(
+        provider="deepseek", model="deepseek-flash", api_key_env="DEEPSEEK_API_KEY",
+        stage_models={
+            "enrichment": {
+                "provider": "openai-chatgpt", "model": "gpt-6.1-terra",
+                "reasoning_effort": "high",
+            },
+        },
+    )
+    enrichment = config.stage_config("enrichment")
+    assert enrichment.provider.value == "openai-chatgpt"
+    assert enrichment.reasoning_effort == "high"
+    assert config.stage_config("scoring").reasoning_effort is None
+
+    top = AIConfig(
+        provider="openai-chatgpt", model="plan-model", reasoning_effort="high",
+        stage_models={"scoring": {"provider": "deepseek", "model": "deepseek-flash"}},
+    )
+    assert top.stage_config("scoring").reasoning_effort is None
+
+
+def test_reasoning_effort_rejected_for_other_providers():
+    with pytest.raises(ValueError, match="reasoning_effort"):
+        AIConfig(
+            provider="deepseek", model="deepseek-flash",
+            api_key_env="DEEPSEEK_API_KEY", reasoning_effort="high",
+        )

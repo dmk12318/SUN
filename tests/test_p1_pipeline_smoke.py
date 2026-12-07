@@ -120,9 +120,14 @@ def test_offline_run_keeps_intentional_skips(tmp_path, monkeypatch, mode):
 
     monkeypatch.setattr("src.orchestrator.ContentEnricher", FakeEnricher)
     if mode == "failure":
-        with pytest.raises(RuntimeError, match="Enrichment failed"):
-            asyncio.run(orchestrator.run(force_hours=24))
-        assert not list((tmp_path / "data/summaries").glob("*.md"))
+        # Degraded publication: a dead enrichment stage publishes the scored
+        # items analysis-only instead of aborting the whole digest.
+        asyncio.run(orchestrator.run(force_hours=24))
+        summaries = list((tmp_path / "data/summaries").glob("*.md"))
+        assert len(summaries) == 1
+        text = summaries[0].read_text(encoding="utf-8")
+        assert "example.com/high" in text
+        assert "补充内容" not in text
         return
 
     asyncio.run(orchestrator.run(force_hours=24))

@@ -44,43 +44,34 @@ jobs:
           restore-keys: |
             horizon-history-
 
+      - name: Restore ChatGPT credentials
+        env:
+          CHATGPT_CREDENTIALS_JSON: ${{ secrets.CHATGPT_CREDENTIALS_JSON }}
+          CHATGPT_HOST_JSON: ${{ secrets.CHATGPT_HOST_JSON }}
+        run: |
+          if [ -z "$CHATGPT_CREDENTIALS_JSON" ] || [ -z "$CHATGPT_HOST_JSON" ]; then
+            echo "ChatGPT credential secrets missing; inject them before running." >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/.config/horizon/chatgpt"
+          printf '%s' "$CHATGPT_CREDENTIALS_JSON" > "$HOME/.config/horizon/chatgpt/credentials.json"
+          printf '%s' "$CHATGPT_HOST_JSON" > "$HOME/.config/horizon/chatgpt/host.json"
+          chmod 600 "$HOME/.config/horizon/chatgpt/credentials.json" "$HOME/.config/horizon/chatgpt/host.json"
+
       - name: Run Horizon
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           HORIZON_WEBHOOK_URL: ${{ secrets.HORIZON_WEBHOOK_URL }}
         run: |
+          export HORIZON_CHATGPT_AUTH_DIR="$HOME/.config/horizon/chatgpt"
           echo "runner egress-ip: $(curl -sS --max-time 15 https://ifconfig.me || echo unknown)"
           uv run horizon --hours 24
 
-      - name: In-situ failure diagnostics (zero cost, dummy key)
+      - name: In-situ failure diagnostics
         if: failure()
         run: |
+          export HORIZON_CHATGPT_AUTH_DIR="$HOME/.config/horizon/chatgpt"
           echo "egress-ip-after: $(curl -sS --max-time 15 https://ifconfig.me || echo unknown)"
-          curl -sS -o /dev/null -w "curl dummy: HTTP %{http_code} | connect=%{time_connect}s total=%{time_total}s\n" \
-            --max-time 20 -X POST https://api.deepseek.com/chat/completions \
-            -H "Authorization: Bearer probe-invalid-key" -H "Content-Type: application/json" \
-            -d '{"model":"deepseek-flash","messages":[{"role":"user","content":"ping"}],"max_tokens":1}' \
-            || echo "CURL EXIT $?"
-          DEEPSEEK_API_KEY=probe-invalid-key uv run python - <<'EOF'
-          import asyncio, json
-          from pathlib import Path
-          from src.models import Config
-          from src.orchestrator import create_ai_client
-          config = Config.model_validate(
-              json.loads(Path("data/config.json").read_text(encoding="utf-8")))
-          client = create_ai_client(config.ai)
-          async def main():
-              try:
-                  await client.complete("You are a probe.", "ping", max_tokens=1)
-                  print("sdk dummy: unexpected success")
-              except Exception as exc:
-                  depth = 0
-                  while exc is not None and depth < 5:
-                      print(f"sdk dummy cause[{depth}]:", type(exc).__name__, str(exc)[:200])
-                      exc = exc.__cause__ or exc.__context__
-                      depth += 1
-          asyncio.run(main())
-          EOF
+          uv run horizon-chatgpt status || echo "chatgpt status unavailable"
 
       - name: Set current date as environment variable
         run: echo "DATE=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
@@ -94,3 +85,29 @@ jobs:
           commit_message: "📝 Daily Summary: ${{ env.DATE }}"
           publish_branch: gh-pages
           enable_jekyll: true
+
+      - name: Write back refreshed ChatGPT credentials
+        id: writeback
+        if: always()
+        env:
+          GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
+        run: |
+          if [ ! -f "$HOME/.config/horizon/chatgpt/credentials.json" ]; then
+            echo "no credentials file present; nothing to write back"
+            exit 0
+          fi
+          pip install -q pynacl httpx
+          python scripts/update_chatgpt_secret.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --secret CHATGPT_CREDENTIALS_JSON \
+            --file "$HOME/.config/horizon/chatgpt/credentials.json"
+
+      - name: Alert on credential write-back failure
+        if: steps.writeback.outcome == 'failure'
+        env:
+          HORIZON_WEBHOOK_URL: ${{ secrets.HORIZON_WEBHOOK_URL }}
+        run: |
+          curl -sS --max-time 20 -X POST "$HORIZON_WEBHOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d '{"msgtype":"text","text":{"content":"SUN 凭据回写失败：refresh token 已轮换，下次运行会话将失效。请配置 GH_SECRETS_PAT 并重新 horizon-chatgpt login 注入凭据。"}}' \
+            || echo "alert delivery failed"

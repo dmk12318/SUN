@@ -1417,6 +1417,33 @@ class TestSendFailureNotification:
         del os.environ[_TEST_URL_ENV]
 
 
+class TestSendWarningNotification:
+    def test_warning_calls_notify_with_degraded_vars(self):
+        """Degradation warnings stay non-fatal and carry the SUN keyword."""
+        os.environ[_TEST_URL_ENV] = _TEST_URL
+        config = WebhookConfig(
+            enabled=True,
+            url_env=_TEST_URL_ENV,
+        )
+        notifier = WebhookNotifier(config)
+
+        with patch.object(notifier, "notify", new_callable=AsyncMock) as mock_notify:
+            _run_async(
+                notifier.send_warning(
+                    date="2026-12-07",
+                    warning_message="enrichment stage failed; digest published",
+                )
+            )
+            mock_notify.assert_called_once()
+            vars = mock_notify.call_args[0][0]
+            assert vars["result"] == "degraded"
+            assert vars["message_kind"] == "warning"
+            assert vars["message_title"] == "SUN enrichment degraded"
+            assert "SUN" in vars["message_title"]
+            assert "digest published" in vars["summary"]
+        del os.environ[_TEST_URL_ENV]
+
+
 # ── URL validation ──
 
 

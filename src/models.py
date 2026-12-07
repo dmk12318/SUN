@@ -245,6 +245,7 @@ class StageAIModel(BaseModel):
     temperature: Optional[float] = None
     max_tokens: Optional[int] = None
     extra_body: Optional[Dict[str, Any]] = None
+    reasoning_effort: Optional[Literal["low", "medium", "high"]] = None
 
 
 class AIConfig(BaseModel):
@@ -257,6 +258,7 @@ class AIConfig(BaseModel):
     api_key_env: str
     chatgpt_account: Optional[str] = None
     extra_body: Optional[Dict[str, Any]] = None
+    reasoning_effort: Optional[Literal["low", "medium", "high"]] = None
     temperature: float = 0.3
     max_tokens: int = 4096
     throttle_sec: float = 0.0
@@ -293,7 +295,7 @@ class AIConfig(BaseModel):
             defaults = AI_PROVIDER_DEFAULTS[provider]
             for key in (
                 "model", "base_url", "api_key_env", "azure_endpoint_env",
-                "api_version", "extra_body", "chatgpt_account",
+                "api_version", "extra_body", "chatgpt_account", "reasoning_effort",
             ):
                 values[key] = defaults.get(key)
         if "provider" in updates or "model" in updates:
@@ -311,6 +313,8 @@ class AIConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_chatgpt_settings(self) -> "AIConfig":
+        if self.reasoning_effort and self.provider != AIProvider.OPENAI_CHATGPT:
+            raise ValueError("reasoning_effort is only supported for the openai-chatgpt provider")
         if self.provider == AIProvider.AZURE:
             if not self.azure_endpoint_env or not self.api_version:
                 raise ValueError("azure requires azure_endpoint_env and api_version")

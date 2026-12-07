@@ -53,6 +53,7 @@ def pipeline(tmp_path, monkeypatch):
     for channel in ("webhook_notifier", "wechat_notifier"):
         setattr(orchestrator, channel, SimpleNamespace(
             send_daily_summary=AsyncMock(), send_failure=AsyncMock(),
+            send_warning=AsyncMock(),
         ))
     monkeypatch.chdir(tmp_path)
     return orchestrator, items
@@ -94,20 +95,26 @@ def test_partial_enrichment_excludes_failures_from_digest_and_delivery(pipeline,
     orchestrator.webhook_notifier.send_failure.assert_not_awaited()
 
 
-def test_all_enrichment_failures_abort_publication(pipeline, tmp_path, monkeypatch):
+def test_all_enrichment_failures_degrade_to_analysis_only(pipeline, tmp_path, monkeypatch):
+    # Approved degradation: a dead enrichment stage publishes the scored items
+    # analysis-only with a warning instead of aborting the whole digest.
     orchestrator, items = pipeline
     monkeypatch.setattr(orchestrator, "enrich_items", AsyncMock(return_value=EnrichmentBatchResult(
         failures={item.id: "Invalid enrichment tool plan" for item in items},
     )))
 
-    with pytest.raises(RuntimeError, match="Enrichment failed for all 2 selected items"):
-        asyncio.run(orchestrator.run())
+    asyncio.run(orchestrator.run())
 
-    assert not list(orchestrator.storage.summaries_dir.glob("*.md"))
-    assert not (tmp_path / "docs" / "_posts").exists()
-    for notifier in (orchestrator.webhook_notifier, orchestrator.wechat_notifier):
-        notifier.send_daily_summary.assert_not_awaited()
-        notifier.send_failure.assert_awaited_once()
+    summary_path, = orchestrator.storage.summaries_dir.glob("*.md")
+    summary = summary_path.read_text(encoding="utf-8")
+    assert "从 2 条内容中筛选出 2 条重要资讯" in summary
+    for item in items:
+        assert str(item.url) in summary
+    assert "English analysis fallback" in summary
+    assert (tmp_path / "docs" / "_posts").exists()
+    orchestrator.webhook_notifier.send_warning.assert_awaited_once()
+    orchestrator.webhook_notifier.send_failure.assert_not_awaited()
+    orchestrator.webhook_notifier.send_daily_summary.assert_awaited_once()
 
 
 def test_empty_selection_still_publishes_empty_digest(pipeline, monkeypatch):

@@ -87,17 +87,17 @@ def test_every_content_type_uses_its_domain_fixed_weights() -> None:
             assert weights == expected, (domain, content_type)
 
 
-def test_default_and_scoring_use_confirmed_deepseek_model() -> None:
+def test_default_and_scoring_use_chatgpt_plan_terra_high() -> None:
     config = Config.model_validate(example_data())
-    assert config.ai.provider == "deepseek"
-    assert config.ai.model == "deepseek-flash"
-    assert config.ai.base_url == "https://api.deepseek.com"
-    assert config.ai.api_key_env == "DEEPSEEK_API_KEY"
+    assert config.ai.provider == "openai-chatgpt"
+    assert config.ai.model == "gpt-6.1-terra"
+    assert config.ai.reasoning_effort == "high"
+    assert config.ai.api_key_env == ""
     scoring = config.ai.stage_config("scoring")
-    assert scoring.provider == "deepseek"
-    assert scoring.model == "deepseek-flash"
-    assert scoring.base_url == "https://api.deepseek.com"
-    assert scoring.api_key_env == "DEEPSEEK_API_KEY"
+    assert scoring.provider == "openai-chatgpt"
+    assert scoring.model == "gpt-6.1-terra"
+    assert scoring.reasoning_effort == "high"
+    assert scoring.api_key_env == ""
     assert config.ai.languages == ["zh"]
 
 
@@ -161,23 +161,28 @@ def test_all_rss_use_existing_auto_routing_without_candidate_restrictions() -> N
         assert feed["category"] in WEIGHTS, name
 
 
-def test_enrichment_is_enabled_with_all_stages_on_official_deepseek() -> None:
+def test_all_stages_on_chatgpt_plan_with_sol_enrichment() -> None:
     data = example_data()
     config = Config.model_validate(data)
     assert data["processing"]["enrichment"] == {
         "enabled": True, "min_score": 6.0, "max_items": 45,
     }
     assert data["ai"]["stage_models"] == {
-        "scoring": {"model": "deepseek-flash"},
-        "enrichment": {"model": "deepseek-flash"},
+        "enrichment": {"model": "gpt-6.1-sol", "reasoning_effort": "high"},
     }
-    for stage in (None, "classification", "scoring", "enrichment"):
+    for stage in (None, "classification", "scoring"):
         effective = config.ai.stage_config(stage)
-        assert effective.provider == "deepseek", stage
-        assert effective.model == "deepseek-flash", stage
-        assert effective.base_url == "https://api.deepseek.com", stage
-        assert effective.api_key_env == "DEEPSEEK_API_KEY", stage
+        assert effective.provider == "openai-chatgpt", stage
+        assert effective.model == "gpt-6.1-terra", stage
+        assert effective.reasoning_effort == "high", stage
+        assert effective.api_key_env == "", stage
         assert not effective.provider_chain, stage
+    enrichment = config.ai.stage_config("enrichment")
+    assert enrichment.provider == "openai-chatgpt"
+    assert enrichment.model == "gpt-6.1-sol"
+    assert enrichment.reasoning_effort == "high"
+    assert enrichment.api_key_env == ""
+    assert not enrichment.provider_chain
     assert config.prefilter.enabled is True
     assert config.prefilter.ai_relevance is False
 

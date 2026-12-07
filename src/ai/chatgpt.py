@@ -45,12 +45,18 @@ class ChatGPTClient(AIClient):
             if self._blocked is not None:
                 raise self._blocked
             client = self.client.with_options(api_key=token)
+            # The plan-usage endpoint accepts a dedicated reasoning parameter
+            # (verified live 2026-12-07); extra_body remains unsupported.
+            extra = {}
+            if self.config.reasoning_effort:
+                extra["reasoning"] = {"effort": self.config.reasoning_effort}
             stream = await client.responses.create(
                 model=self.config.model,
                 instructions=system,
                 input=[{"role": "user", "content": user}],
                 store=False,
                 stream=True,
+                **extra,
             )
             request_id = stream.response.headers.get("x-request-id")
             async with stream:

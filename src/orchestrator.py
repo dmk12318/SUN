@@ -375,10 +375,28 @@ class HorizonOrchestrator:
                 for lang in self.config.ai.languages
             )
             if enrichment_result.status == "failure" and not has_publishable_items:
-                raise RuntimeError(
-                    f"Enrichment failed for all {len(important_items)} selected items: "
-                    + ", ".join(enrichment_result.failed_ids)
+                # Degraded publication: a dead enrichment stage (session/quota/
+                # provider) must not waste the scoring work. Publish every
+                # selected item analysis-only and alert instead of aborting.
+                fallback_objects = {
+                    id(item) for item in important_items
+                    if item.processing
+                    and item.processing.analysis is not None
+                    and item.processing.analysis.score is not None
+                }
+                detail = ", ".join(enrichment_result.failed_ids)
+                self.console.print(
+                    f"[yellow]{self.icons['warning']} Enrichment failed; publishing "
+                    f"analysis-only digest ({len(fallback_objects)} items): {detail}[/yellow]"
                 )
+                if self.webhook_notifier:
+                    await self.webhook_notifier.send_warning(
+                        date=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                        warning_message=(
+                            f"enrichment stage failed ({detail}); "
+                            "digest published without background blocks"
+                        ),
+                    )
 
             # 7. Generate and save daily summaries for each configured language
             today = datetime.now(timezone.utc).strftime("%Y-%m-%d")

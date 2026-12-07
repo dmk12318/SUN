@@ -1,9 +1,8 @@
 {
   "ai": {
-    "provider": "deepseek",
-    "model": "deepseek-flash",
-    "base_url": "https://api.deepseek.com",
-    "api_key_env": "DEEPSEEK_API_KEY",
+    "provider": "openai-chatgpt",
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "high",
     "temperature": 0.3,
     "max_tokens": 8192,
     "throttle_sec": 1,
@@ -13,11 +12,9 @@
       "zh"
     ],
     "stage_models": {
-      "scoring": {
-        "model": "deepseek-flash"
-      },
       "enrichment": {
-        "model": "deepseek-flash"
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "high"
       }
     }
   },
