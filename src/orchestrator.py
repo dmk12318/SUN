@@ -894,23 +894,28 @@ class HorizonOrchestrator:
 
         deduped_items = threshold_items
         if topic_dedup and deduped_items:
-            profile_groups: Dict[str, List[ContentItem]] = defaultdict(list)
+            # Global dedup across all domains: the same event routed to two
+            # profiles (e.g. a WHO story classified into both world and health)
+            # must be compared together, which per-profile grouping missed.
+            dedup_enabled: List[ContentItem] = []
+            dedup_disabled: List[ContentItem] = []
             for item in deduped_items:
                 profile_id = (
                     item.processing.classification.profile
                     if item.processing
                     else self.profiles.default_profile
                 )
-                profile_groups[profile_id].append(item)
-            deduped_items = []
-            for profile_id, profile_items in profile_groups.items():
                 settings = self.config.processing.profile_settings.get(profile_id)
                 if settings is None or settings.topic_dedup:
-                    deduped_items.extend(
-                        await self.merge_topic_duplicates(profile_items, log=log)
-                    )
+                    dedup_enabled.append(item)
                 else:
-                    deduped_items.extend(profile_items)
+                    dedup_disabled.append(item)
+            deduped_items = (
+                await self.merge_topic_duplicates(dedup_enabled, log=log)
+                if dedup_enabled
+                else []
+            )
+            deduped_items.extend(dedup_disabled)
             deduped_items.sort(
                 key=lambda item: (
                     item.processing.analysis.score

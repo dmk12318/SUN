@@ -467,3 +467,40 @@ def test_run_balances_after_twitter_reanalysis(tmp_path, monkeypatch) -> None:
     asyncio.run(orchestrator.run())
 
     assert enriched_ids == ["second"]
+
+
+def test_filter_items_dedups_globally_across_profiles(monkeypatch) -> None:
+    # Regression (2026-12-07): the same WHO/Ebola story routed to world AND
+    # health was kept twice because dedup ran per-profile. Global dedup must
+    # compare items across domains together and keep the higher-scored primary.
+    orchestrator = HorizonOrchestrator.__new__(HorizonOrchestrator)
+    orchestrator.config = SimpleNamespace(
+        digest=DigestConfig(),
+        processing=ProcessingConfig(
+            profile_settings={
+                "tech-news": ProfileSettingsConfig(threshold=0.0, topic_dedup=True),
+                "tech-blog": ProfileSettingsConfig(threshold=0.0, topic_dedup=True),
+            }
+        ),
+    )
+    orchestrator.profiles = FIXTURE_PROFILES
+    orchestrator.console = Console(record=True)
+    world = make_item("world-who", 7.2, "world", profile="tech-news")
+    health = make_item("health-who", 6.2, "health", profile="tech-blog")
+
+    seen = {}
+
+    async def fake_merge(input_items, *, log=True):  # type: ignore[no-untyped-def]
+        seen["ids"] = [item.id for item in input_items]
+        return [world]
+
+    monkeypatch.setattr(orchestrator, "merge_topic_duplicates", fake_merge)
+    result = asyncio.run(
+        orchestrator.filter_items(
+            [world, health], topic_dedup=True, apply_balance=False, log=False
+        )
+    )
+
+    assert sorted(seen["ids"]) == ["health-who", "world-who"]
+    assert [item.id for item in result.items] == ["world-who"]
+    assert result.topic_dedup_removed == 1
