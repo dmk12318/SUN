@@ -408,9 +408,21 @@ class HorizonOrchestrator:
                         or id(item) in fallback_objects
                     )
                 ]
+                digest = self.config.digest
+                profile_to_board: Dict[str, str] = {}
+                board_names: Dict[str, Dict[str, str]] = {}
+                for board_key, group in digest.category_groups.items():
+                    if group.name:
+                        board_names[board_key] = {"default": group.name, "zh": group.name}
+                    for category in group.categories:
+                        profile_to_board[category] = board_key
+                for profile_id in self.profiles.ids:
+                    profile_to_board.setdefault(profile_id, digest.default_group)
                 summarizer = DailySummarizer(
                     profile_names=self.profiles.names,
-                    profile_order=self.config.digest.profile_order,
+                    profile_order=digest.profile_order,
+                    profile_to_board=profile_to_board,
+                    board_names=board_names,
                 )
                 summary = await summarizer.generate_summary(language_items, today, len(all_items), language=lang)
 

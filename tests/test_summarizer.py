@@ -546,3 +546,29 @@ def test_generate_summary_keeps_integer_and_missing_score_display():
     item.processing.analysis.score = None
     result = _run_async(DailySummarizer().generate_summary([item], "2026-04-25", 1))
     assert "?/10" in result
+
+
+def test_build_view_groups_profiles_into_boards():
+    # Four-board display: science folds into tech, retired health folds into the
+    # default board (world), so only board sections render, not per-profile ones.
+    def item(idx, profile):
+        it = _make_item(idx)
+        it.processing.classification.profile = profile
+        return it
+
+    summarizer = DailySummarizer(
+        profile_order=["tech", "world"],
+        profile_to_board={"tech": "tech", "science": "tech", "health": "world"},
+        board_names={
+            "tech": {"default": "科技", "zh": "科技"},
+            "world": {"default": "时政", "zh": "时政"},
+        },
+    )
+    view = summarizer.build_view([item(1, "tech"), item(2, "science"), item(3, "health")], "zh")
+    groups = {g.profile_id: g for g in view.groups}
+
+    assert set(groups) == {"tech", "world"}
+    assert groups["tech"].name == "科技"
+    assert len(groups["tech"].items) == 2
+    assert groups["world"].name == "时政"
+    assert len(groups["world"].items) == 1

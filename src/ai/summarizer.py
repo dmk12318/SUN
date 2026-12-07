@@ -83,9 +83,21 @@ class DailySummarizer:
         self,
         profile_names: Optional[Dict[str, Dict[str, str]]] = None,
         profile_order: Optional[List[str]] = None,
+        profile_to_board: Optional[Dict[str, str]] = None,
+        board_names: Optional[Dict[str, Dict[str, str]]] = None,
     ):
         self.profile_names = profile_names or {}
         self.profile_order = profile_order or []
+        self.profile_to_board = profile_to_board or {}
+        self.board_names = board_names or {}
+
+    def _group_name(self, group_id: str, language: str) -> str:
+        names = self.board_names.get(group_id)
+        if names:
+            resolved = names.get(language) or names.get("default")
+            if resolved:
+                return resolved
+        return self.profile_name(group_id, language)
 
     @staticmethod
     def _profile_id(item: ContentItem) -> str:
@@ -110,7 +122,9 @@ class DailySummarizer:
     ) -> DailySummaryView:
         grouped_items: Dict[str, List[ContentItem]] = {}
         for item in items:
-            grouped_items.setdefault(self._profile_id(item), []).append(item)
+            profile_id = self._profile_id(item)
+            group_id = self.profile_to_board.get(profile_id, profile_id)
+            grouped_items.setdefault(group_id, []).append(item)
 
         ordered_groups = list(grouped_items.items())
         if self.profile_order:
@@ -125,7 +139,7 @@ class DailySummarizer:
 
         groups = []
         global_index = 1
-        for profile_id, profile_items in ordered_groups:
+        for group_id, profile_items in ordered_groups:
             view_items = []
             for index, item in enumerate(profile_items, start=1):
                 artifact = (
@@ -148,15 +162,15 @@ class DailySummarizer:
                             if analysis and analysis.score is not None
                             else "?"
                         ),
-                        anchor_id=self._item_anchor(profile_id, index),
+                        anchor_id=self._item_anchor(group_id, index),
                     )
                 )
                 global_index += 1
             groups.append(
                 SummaryGroupView(
-                    profile_id=profile_id,
+                    profile_id=group_id,
                     name=normalize_language(
-                        self.profile_name(profile_id, language), language
+                        self._group_name(group_id, language), language
                     ),
                     items=view_items,
                 )
