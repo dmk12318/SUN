@@ -66,6 +66,9 @@
       },
       "sports": {
         "topic_dedup": true
+      },
+      "military": {
+        "topic_dedup": true
       }
     },
     "selection": {
@@ -89,64 +92,41 @@
     "profile_order": [
       "world",
       "business",
-      "tech",
-      "science",
-      "health",
-      "culture",
-      "sports"
+      "military",
+      "tech"
     ],
     "category_groups": {
       "world": {
-        "name": "国际时政",
-        "limit": 8,
+        "name": "时政",
+        "limit": 12,
         "categories": [
           "world"
         ]
       },
       "business": {
-        "name": "财经商业",
-        "limit": 7,
+        "name": "财经",
+        "limit": 10,
         "categories": [
           "business"
         ]
       },
+      "military": {
+        "name": "军事",
+        "limit": 8,
+        "categories": [
+          "military"
+        ]
+      },
       "tech": {
         "name": "科技",
-        "limit": 7,
+        "limit": 10,
         "categories": [
-          "tech"
-        ]
-      },
-      "science": {
-        "name": "科学",
-        "limit": 5,
-        "categories": [
+          "tech",
           "science"
-        ]
-      },
-      "health": {
-        "name": "健康",
-        "limit": 5,
-        "categories": [
-          "health"
-        ]
-      },
-      "culture": {
-        "name": "文化",
-        "limit": 5,
-        "categories": [
-          "culture"
-        ]
-      },
-      "sports": {
-        "name": "体育",
-        "limit": 5,
-        "categories": [
-          "sports"
         ]
       }
     },
-    "default_group": "other",
+    "default_group": "world",
     "default_group_limit": 3
   },
   "display": {
@@ -363,7 +343,7 @@
       {
         "name": "STAT News",
         "url": "https://www.statnews.com/feed/",
-        "enabled": true,
+        "enabled": false,
         "category": "health",
         "profile": "auto",
         "tier": "T1_5"
@@ -371,7 +351,7 @@
       {
         "name": "Nature Medicine",
         "url": "https://www.nature.com/nm.rss",
-        "enabled": true,
+        "enabled": false,
         "category": "health",
         "profile": "auto",
         "tier": "T1"
@@ -379,7 +359,7 @@
       {
         "name": "NEJM Current Issue",
         "url": "https://www.nejm.org/action/showFeed?type=etoc&feed=rss&jc=nejm",
-        "enabled": true,
+        "enabled": false,
         "category": "health",
         "profile": "auto",
         "tier": "T1"
@@ -387,7 +367,7 @@
       {
         "name": "The Lancet",
         "url": "https://www.thelancet.com/rssfeed/lancet_current.xml",
-        "enabled": true,
+        "enabled": false,
         "category": "health",
         "profile": "auto",
         "tier": "T1"
@@ -404,7 +384,7 @@
       {
         "name": "Variety",
         "url": "https://variety.com/feed/",
-        "enabled": true,
+        "enabled": false,
         "category": "culture",
         "profile": "auto",
         "tier": "T1_5",
@@ -413,7 +393,7 @@
       {
         "name": "Rolling Stone",
         "url": "https://www.rollingstone.com/feed/",
-        "enabled": true,
+        "enabled": false,
         "category": "culture",
         "profile": "auto",
         "tier": "T1_5",
@@ -422,7 +402,7 @@
       {
         "name": "Pitchfork News",
         "url": "https://pitchfork.com/rss/news/",
-        "enabled": true,
+        "enabled": false,
         "category": "culture",
         "profile": "auto",
         "tier": "T1_5",
@@ -431,7 +411,7 @@
       {
         "name": "The Hollywood Reporter",
         "url": "https://www.hollywoodreporter.com/feed/",
-        "enabled": true,
+        "enabled": false,
         "category": "culture",
         "profile": "auto",
         "tier": "T1_5",
@@ -449,7 +429,7 @@
       {
         "name": "BBC Sport",
         "url": "https://feeds.bbci.co.uk/sport/rss.xml",
-        "enabled": true,
+        "enabled": false,
         "category": "sports",
         "profile": "auto",
         "tier": "T1",
@@ -467,7 +447,7 @@
       {
         "name": "Sky Sports Football",
         "url": "https://www.skysports.com/rss/12040",
-        "enabled": true,
+        "enabled": false,
         "category": "sports",
         "profile": "auto",
         "tier": "T1_5",
@@ -476,7 +456,7 @@
       {
         "name": "BBC Sport Football",
         "url": "https://feeds.bbci.co.uk/sport/football/rss.xml",
-        "enabled": true,
+        "enabled": false,
         "category": "sports",
         "profile": "auto",
         "tier": "T1",
@@ -530,6 +510,68 @@
         "url": "https://www.infoq.cn/feed",
         "enabled": true,
         "category": "tech",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "The War Zone",
+        "url": "https://www.twz.com/feed/",
+        "enabled": true,
+        "category": "military",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Defense News",
+        "url": "https://www.defensenews.com/arc/outboundfeeds/rss/",
+        "enabled": true,
+        "category": "military",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "Breaking Defense",
+        "url": "https://breakingdefense.com/feed/",
+        "enabled": true,
+        "category": "military",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "联合早报中国",
+        "url": "https://plink.anyfeeder.com/zaobao/realtime/china",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1"
+      },
+      {
+        "name": "澎湃新闻",
+        "url": "https://feedx.net/rss/thepaper.xml",
+        "enabled": true,
+        "category": "world",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "FT中文",
+        "url": "https://www.ftchinese.com/rss/feed",
+        "enabled": true,
+        "category": "business",
+        "profile": "auto",
+        "tier": "T1_5",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "端传媒",
+        "url": "https://theinitium.com/feed/",
+        "enabled": true,
+        "category": "world",
         "profile": "auto",
         "tier": "T1_5",
         "content_extractor": "trafilatura"

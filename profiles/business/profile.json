@@ -2,7 +2,7 @@
   "id": "business",
   "name": "Business",
   "display_names": {
-    "zh": "财经商业"
+    "zh": "财经"
   },
   "match": "match.md",
   "analysis": "analysis.md",

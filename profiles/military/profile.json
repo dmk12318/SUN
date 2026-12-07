@@ -1,0 +1,82 @@
+{
+  "id": "military",
+  "name": "Military",
+  "display_names": {
+    "zh": "军事"
+  },
+  "match": "match.md",
+  "analysis": "analysis.md",
+  "scoring": {
+    "axes": {
+      "sig": "实质份量",
+      "nov": "信息增量",
+      "cred": "证据强度",
+      "reson": "共振面",
+      "act": "可用性"
+    },
+    "content_types": [
+      "military_operation",
+      "defense_policy",
+      "weapons_development",
+      "analysis"
+    ],
+    "default_type": "military_operation",
+    "type_weights": {
+      "military_operation": {
+        "sig": 4,
+        "nov": 2,
+        "cred": 2,
+        "reson": 2,
+        "act": 0
+      },
+      "defense_policy": {
+        "sig": 4,
+        "nov": 2,
+        "cred": 2,
+        "reson": 2,
+        "act": 0
+      },
+      "weapons_development": {
+        "sig": 4,
+        "nov": 2,
+        "cred": 2,
+        "reson": 2,
+        "act": 0
+      },
+      "analysis": {
+        "sig": 4,
+        "nov": 2,
+        "cred": 2,
+        "reson": 2,
+        "act": 0
+      }
+    }
+  },
+  "enrichment": {
+    "prompt": "enrichment.md",
+    "blocks": [
+      {
+        "id": "summary",
+        "type": "section",
+        "tools": [],
+        "primary": true
+      },
+      {
+        "id": "background",
+        "type": "section",
+        "tools": [
+          "history_search",
+          "web_search"
+        ]
+      },
+      {
+        "id": "impact",
+        "type": "section",
+        "tools": [
+          "web_search"
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

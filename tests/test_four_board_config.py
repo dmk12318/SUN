@@ -1,4 +1,4 @@
-"""Offline contract checks for the production seven-domain example config."""
+"""Offline contract checks for the production four-board example config."""
 
 import json
 from pathlib import Path
@@ -17,7 +17,10 @@ WEIGHTS = {
     "health": (4, 2, 3, 1, 0),
     "culture": (2, 2, 1, 3, 2),
     "sports": (3, 1, 2, 3, 1),
+    "military": (4, 2, 2, 2, 0),
 }
+# Boards dropped from the digest: their sources are disabled.
+RETIRED_CATEGORIES = {"health", "culture", "sports"}
 DISABLED_RSS = {
     "The Guardian World",
     "The Guardian Culture",
@@ -101,27 +104,43 @@ def test_default_and_scoring_use_chatgpt_plan_terra_high() -> None:
     assert config.ai.languages == ["zh"]
 
 
-def test_seven_domain_and_other_quotas() -> None:
+def test_four_board_quotas_and_science_folds_into_tech() -> None:
     digest = example_data()["digest"]
-    expected = {
-        "world": 8, "business": 7, "tech": 7,
-        "science": 5, "health": 5, "culture": 5, "sports": 5,
-    }
+    expected = {"world": 12, "business": 10, "military": 8, "tech": 10}
     assert digest["max_items"] == 45
     assert digest["group_by"] == "profile"
-    assert digest["profile_order"] == list(expected)
+    assert digest["profile_order"] == ["world", "business", "military", "tech"]
     assert set(digest["category_groups"]) == set(expected)
-    for domain, limit in expected.items():
-        assert digest["category_groups"][domain]["limit"] == limit
-        assert digest["category_groups"][domain]["categories"] == [domain]
-    assert digest["default_group"] == "other"
+    for board, limit in expected.items():
+        assert digest["category_groups"][board]["limit"] == limit
+    assert digest["category_groups"]["world"]["categories"] == ["world"]
+    assert digest["category_groups"]["business"]["categories"] == ["business"]
+    assert digest["category_groups"]["military"]["categories"] == ["military"]
+    # Science is folded into the tech board.
+    assert digest["category_groups"]["tech"]["categories"] == ["tech", "science"]
+    assert digest["category_groups"]["world"]["name"] == "时政"
+    assert digest["category_groups"]["business"]["name"] == "财经"
+    assert digest["category_groups"]["military"]["name"] == "军事"
+    assert digest["category_groups"]["tech"]["name"] == "科技"
+    # Stragglers fold into world so only four boards render.
+    assert digest["default_group"] == "world"
     assert digest["default_group_limit"] == 3
 
 
-def test_named_unavailable_feeds_are_disabled() -> None:
+def test_named_unavailable_and_retired_category_feeds_are_disabled() -> None:
     feeds = rss_by_name()
     assert DISABLED_RSS <= feeds.keys()
-    assert {name for name, feed in feeds.items() if not feed["enabled"]} == DISABLED_RSS
+    disabled = {name for name, feed in feeds.items() if not feed["enabled"]}
+    assert DISABLED_RSS <= disabled
+    # Every health/culture/sports source is disabled (boards retired).
+    for name, feed in feeds.items():
+        if feed["category"] in RETIRED_CATEGORIES:
+            assert not feed["enabled"], name
+    # No enabled feed belongs to a retired category.
+    assert not any(
+        feed["enabled"] and feed["category"] in RETIRED_CATEGORIES
+        for feed in feeds.values()
+    )
 
 
 def test_eight_chinese_feeds_have_confirmed_urls_tiers_and_original_categories() -> None:

@@ -2,7 +2,7 @@
   "id": "world",
   "name": "World",
   "display_names": {
-    "zh": "国际时政"
+    "zh": "时政"
   },
   "match": "match.md",
   "analysis": "analysis.md",

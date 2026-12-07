@@ -13,6 +13,7 @@
 
 ## 不属于本领域
 
+- 军事行动、国防政策、武器装备研发与部署、军售 → military
 - 科技公司自身的产品、模型、技术发布 → tech
 - 财报、并购、融资、市值、能源与加密货币市场 → business
 - 论文、太空科研任务、气候科研、地球科学 → science
@@ -24,4 +25,5 @@
 
 - 政策与产业的分界：规则由国家/国际组织制定并强制生效 → world；由公司商业化落地 → 对应领域。
 - 灾害分界：灾害本身的政策响应、救援、地缘后果 → world；灾害的科研归因 → science。
-- 无法判断时按 tie-break 顺序 world → business → tech → science → health → culture → sports。
+- 冲突分界：外交斡旋、制裁、政治解决 → world；作战行动、军事部署、防务协定 → military。
+- 无法判断时按 tie-break 顺序 military → world → business → tech → science。
